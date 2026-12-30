@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>今日资讯 · 新闻媒体站</title>
+    <link rel="stylesheet" href="assets/app.css">
+    <style>
+        .ad-box { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; margin-bottom:18px; }
+        .ad-label { font-size:11px; color:#94a3b8; margin-bottom:8px; letter-spacing:.5px; }
+        .ad-inner { display:flex; gap:16px; align-items:center; }
+        .ad-inner img { width:210px; height:118px; object-fit:cover; border-radius:10px; background:#e2e8f0; }
+        .ad-inner h3 { margin:0 0 6px; font-size:17px; }
+        .ad-placeholder { color:#94a3b8; padding:18px 6px; text-align:center; font-size:13px; }
+        .article-list { display:grid; gap:14px; }
+        .article-card { display:flex; gap:16px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; transition:.16s; }
+        .article-card:hover { box-shadow:0 8px 20px #0f172a10; transform:translateY(-1px); }
+        .article-cover { width:150px; min-height:100px; border-radius:10px; background:linear-gradient(135deg,#dbeafe,#e0e7ff 55%,#fce7f3); display:grid; place-items:center; color:#1d4ed8; font-weight:800; font-size:22px; flex:none; }
+        .article-card h2 { margin:0 0 6px; font-size:18px; line-height:1.45; }
+        .article-card p { margin:0; color:#64748b; font-size:13px; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html" style="color:#1d4ed8">今日资讯</a>
+        <nav class="nav">
+            <a class="active" href="index.html">首页</a>
+            <a href="admin.html">媒体后台</a>
+            <a href="../shop/" target="_blank">简购商城 ↗</a>
+        </nav>
+        <div class="userbox"><span id="userName">...</span><a href="javascript:void(0)" onclick="logout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <section class="hero" style="background:linear-gradient(120deg,#0f172a,#1e3a8a 55%,#2563eb)">
+        <div class="tag">新闻 · 信息流广告场景</div>
+        <h1>今日资讯</h1>
+        <p>阅读新闻的同时，广告位会带着你的统一 UID 向广告平台请求匹配广告。你在商城浏览过的类目，会在这里产生影响。</p>
+    </section>
+
+    <div class="ad-box" id="adBox">
+        <div class="ad-label">广告 · 根据 UID 兴趣匹配</div>
+        <div id="adContent"><div class="ad-placeholder">正在加载广告...</div></div>
+    </div>
+
+    <div class="panel">
+        <div class="toolbar">
+            <input id="keyword" type="search" placeholder="搜索新闻标题" style="flex:1;min-width:200px">
+            <select id="category">
+                <option value="">全部分类</option><option value="科技">科技</option><option value="生活">生活</option>
+                <option value="运动">运动</option><option value="旅行">旅行</option><option value="阅读">阅读</option><option value="美食">美食</option>
+            </select>
+            <button class="btn btn-primary" id="searchBtn" type="button">搜索</button>
+            <button class="btn btn-secondary" id="resetBtn" type="button">重置</button>
+        </div>
+        <div id="articleList" class="article-list"></div>
+        <div id="empty" class="empty hidden">没有找到新闻</div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname;
+        await loadArticles();
+        loadAd();
+    }
+    async function loadArticles() {
+        const params = new URLSearchParams();
+        const keyword = document.getElementById('keyword').value.trim();
+        const category = document.getElementById('category').value;
+        if (keyword) params.set('keyword', keyword);
+        if (category) params.set('category', category);
+        const list = await api('api/articles' + (params.toString() ? '?' + params.toString() : ''));
+        document.getElementById('empty').classList.toggle('hidden', list.length > 0);
+        document.getElementById('articleList').innerHTML = list.map(a => '<a class="article-card" href="article.html?id=' + encodeURIComponent(a.article_id) + '">' +
+            '<div class="article-cover">' + esc((a.content_category || '资讯').slice(0, 2)) + '</div>' +
+            '<div><h2>' + esc(a.title) + '</h2><p>' + esc(a.summary || '') + '</p>' +
+            '<div class="small muted" style="margin-top:10px"><span class="badge badge-blue">' + esc(a.content_category || '资讯') + '</span> · ' + esc(when(a.published_at)) + '</div></div></a>').join('');
+    }
+    async function loadAd() {
+        const box = document.getElementById('adContent');
+        try {
+            const data = await api('api/ad?slotId=slot_news_home_top');
+            if (!data.ad) {
+                box.innerHTML = '<div class="ad-placeholder">暂无匹配广告（先在商城浏览商品，广告平台积累兴趣后这里会出现相关广告）</div>';
+                return;
+            }
+            const ad = data.ad;
+            box.innerHTML = '<div class="ad-inner"><img src="' + esc(ad.image_url) + '" onerror="this.style.display=\'none\'" alt="广告图片">' +
+                '<div><a href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '"><h3>' + esc(ad.title) + '</h3></a>' +
+                '<p class="muted small" style="margin:0 0 8px">' + esc(ad.description || '') + '</p>' +
+                '<a class="btn btn-primary btn-small" href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '">查看商品</a></div></div>';
+            api('api/ad/impression', { method: 'POST', body: { request_id: ad.request_id, ad_id: ad.ad_id } }).catch(() => {});
+        } catch (error) {
+            box.innerHTML = '<div class="ad-placeholder">广告暂时不可用：' + esc(error.message) + '</div>';
+        }
+    }
+    document.getElementById('searchBtn').onclick = loadArticles;
+    document.getElementById('resetBtn').onclick = () => { document.getElementById('keyword').value = ''; document.getElementById('category').value = ''; loadArticles(); };
+    document.getElementById('keyword').addEventListener('keydown', e => { if (e.key === 'Enter') loadArticles(); });
+    init().catch(error => { document.getElementById('articleList').innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; });
+</script>
+</body>
+</html>

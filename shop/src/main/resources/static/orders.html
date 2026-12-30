@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的订单 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">商品</a>
+            <a class="active" href="orders.html">我的订单</a>
+            <a href="admin.html">管理后台</a>
+        </nav>
+        <div class="userbox"><span id="userName">...</span><a href="javascript:void(0)" onclick="logout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="panel">
+        <h1 class="panel-title">我的订单 <small>模拟支付成功后的购买记录</small></h1>
+        <div id="list" class="empty">加载中...</div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname;
+        const orders = await api('api/orders');
+        render(orders);
+    }
+    function render(orders) {
+        const box = document.getElementById('list');
+        if (!orders.length) {
+            box.className = 'empty';
+            box.innerHTML = '还没有订单。 <a href="index.html" style="color:#1d4ed8">去逛逛商品</a>';
+            return;
+        }
+        box.className = '';
+        box.innerHTML = '<div class="table-wrap"><table><thead><tr><th>订单号</th><th>商品</th><th>数量</th><th>金额</th><th>状态</th><th>下单时间</th></tr></thead><tbody>' +
+            orders.map(o => '<tr><td class="small">' + esc(o.order_id) + '</td><td>' +
+                (o.items || []).map(i => esc(i.product_name_snapshot) + ' <span class="muted small">¥' + money(i.unit_price) + '</span>').join('<br>') +
+                '</td><td>' + (o.items || []).reduce((s, i) => s + Number(i.quantity), 0) + '</td><td>¥' + money(o.total_amount) +
+                '</td><td><span class="badge badge-green">' + esc(o.status) + '</span></td><td class="small muted">' + esc(when(o.created_at)) + '</td></tr>').join('') +
+            '</tbody></table></div>';
+    }
+    init().catch(error => { const box = document.getElementById('list'); box.className = 'empty'; box.textContent = error.message; });
+</script>
+</body>
+</html>

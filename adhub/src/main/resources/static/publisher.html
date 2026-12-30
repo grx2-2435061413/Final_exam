@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>广告位与收入 · AdHub</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="publisher.html">AdHub · 广告位提供者</a>
+        <nav class="nav">
+            <a href="publisher.html">数据与结算</a>
+        </nav>
+        <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="stats">
+        <div class="stat"><div class="label">有效曝光</div><div class="value" id="sImp">-</div></div>
+        <div class="stat"><div class="label">有效点击</div><div class="value" id="sClick">-</div></div>
+        <div class="stat"><div class="label">广告消费</div><div class="value" id="sGross" style="font-size:18px">-</div></div>
+        <div class="stat"><div class="label">本媒体应结</div><div class="value" id="sIncome" style="font-size:18px">-</div></div>
+    </div>
+    <div class="panel">
+        <h2 class="panel-title">我的广告位 <small>由媒体站后台维护并同步，此处只读</small></h2>
+        <div class="table-wrap"><table><thead><tr><th>广告位 ID</th><th>名称</th><th>页面位置</th><th>状态</th><th>同步时间</th></tr></thead><tbody id="slotRows"></tbody></table></div>
+    </div>
+    <div class="panel">
+        <h2 class="panel-title">日结算单 <small>媒体收入为扣除平台服务费后的金额</small></h2>
+        <div class="table-wrap"><table><thead><tr><th>周期</th><th>有效曝光</th><th>有效点击</th><th>广告消费</th><th>平台服务费</th><th>媒体应结</th><th>状态</th></tr></thead><tbody id="settlementRows"></tbody></table></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    async function init() {
+        const me = await requireAdmin();
+        if (me.role !== 'PUBLISHER') {
+            location.href = me.role === 'PLATFORM_ADMIN' ? 'system.html' : 'advertiser.html';
+            return;
+        }
+        document.getElementById('adminName').textContent = me.name;
+        const [stats, settlements] = await Promise.all([api('api/admin/publisher/stats'), api('api/admin/publisher/settlements')]);
+        document.getElementById('sImp').textContent = stats.impressions;
+        document.getElementById('sClick').textContent = stats.clicks;
+        document.getElementById('sGross').textContent = '¥' + money(stats.gross);
+        document.getElementById('sIncome').textContent = '¥' + money(stats.income);
+        document.getElementById('slotRows').innerHTML = (stats.slots || []).map(s => '<tr><td class="small">' + esc(s.slot_id) + '</td><td>' + esc(s.slot_name) + '</td><td>' + esc(s.position_code || '-') + '</td><td>' +
+            '<span class="badge ' + (s.status === 'ENABLED' ? 'badge-green' : 'badge-red') + '">' + (s.status === 'ENABLED' ? '启用' : '停用') + '</span></td><td class="small muted">' + esc(when(s.updated_at)) + '</td></tr>').join('') || '<tr><td colspan="5" class="empty">暂无已同步广告位</td></tr>';
+        document.getElementById('settlementRows').innerHTML = settlements.map(s => '<tr><td class="small">' + esc(s.period_start) + ' 至 ' + esc(s.period_end) + '</td><td>' + esc(s.impression_count) + '</td><td>' + esc(s.click_count) + '</td><td>¥' + money(s.gross_amount) + '</td><td>¥' + money(s.commission_amount) + '</td><td><b>¥' + money(s.net_amount) + '</b></td><td><span class="badge ' + (s.status === 'CONFIRMED' ? 'badge-green' : 'badge-amber') + '">' + (s.status === 'CONFIRMED' ? '已确认' : '已生成') + '</span></td></tr>').join('') || '<tr><td colspan="7" class="empty">暂无结算单</td></tr>';
+    }
+    init().catch(error => { document.getElementById('slotRows').innerHTML = '<tr><td colspan="5" class="empty">' + esc(error.message) + '</td></tr>'; });
+</script>
+</body>
+</html>

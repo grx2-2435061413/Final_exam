@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新闻详情 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+    <style>
+        .article-wrap { max-width:780px; margin:0 auto; }
+        .article-title { font-size:28px; line-height:1.45; margin:0 0 12px; }
+        .article-meta { color:#64748b; font-size:13px; margin-bottom:22px; }
+        .article-content p { font-size:16px; line-height:1.95; color:#334155; margin:0 0 18px; }
+        .ad-bottom { margin-top:28px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; }
+        .ad-bottom .label { font-size:11px; color:#94a3b8; margin-bottom:8px; }
+        .ad-card-item { display:flex; gap:14px; align-items:center; }
+        .ad-card-item img { width:200px; height:112px; object-fit:cover; border-radius:10px; }
+        .ad-card-item h3 { margin:0 0 6px; font-size:17px; }
+        .ad-empty { padding:18px; text-align:center; color:#94a3b8; font-size:13px; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html" style="color:#1d4ed8">今日资讯</a>
+        <nav class="nav"><a href="index.html">首页</a><a href="admin.html">媒体后台</a><a href="../shop/" target="_blank">简购商城 ↗</a></nav>
+        <div class="userbox"><span id="userName">...</span><a href="javascript:void(0)" onclick="logout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="article-wrap">
+        <a class="muted small" href="index.html">← 返回资讯首页</a>
+        <div id="article" style="margin-top:18px"></div>
+        <div class="ad-bottom"><div class="label">广告 · 文章底部</div><div id="adContent"><div class="ad-empty">正在加载广告...</div></div></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname;
+        const id = new URLSearchParams(location.search).get('id');
+        if (!id) throw new Error('缺少文章编号');
+        const article = await api('api/articles/' + encodeURIComponent(id));
+        const paragraphs = String(article.content || '').split(/\n+/).map(p => p.trim()).filter(Boolean);
+        document.getElementById('article').innerHTML = '<h1 class="article-title">' + esc(article.title) + '</h1>' +
+            '<div class="article-meta"><span class="badge badge-blue">' + esc(article.content_category || '资讯') + '</span> · ' + esc(when(article.published_at)) + '</div>' +
+            '<div class="article-content">' + (paragraphs.length ? paragraphs.map(p => '<p>' + esc(p) + '</p>').join('') : '<p>' + esc(article.content) + '</p>') + '</div>';
+        await loadAd();
+    }
+    async function loadAd() {
+        const box = document.getElementById('adContent');
+        try {
+            const data = await api('api/ad?slotId=slot_news_article_bottom');
+            if (!data.ad) {
+                box.innerHTML = '<div class="ad-empty">暂无匹配广告（先在商城浏览商品，积累类目兴趣后再回来看看）</div>';
+                return;
+            }
+            const ad = data.ad;
+            box.innerHTML = '<div class="ad-card-item"><img src="' + esc(ad.image_url) + '" onerror="this.style.display=\'none\'" alt="广告图片">' +
+                '<div><a href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '"><h3>' + esc(ad.title) + '</h3></a>' +
+                '<p class="muted small">' + esc(ad.description || '') + '</p><a class="btn btn-primary btn-small" href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '">查看商品</a></div></div>';
+            api('api/ad/impression', { method: 'POST', body: { request_id: ad.request_id, ad_id: ad.ad_id } }).catch(() => {});
+        } catch (error) {
+            box.innerHTML = '<div class="ad-empty">广告暂时不可用：' + esc(error.message) + '</div>';
+        }
+    }
+    init().catch(error => {
+        document.getElementById('article').innerHTML = '<div class="panel empty">' + esc(error.message) + '</div>';
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品详情 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">商品</a>
+            <a href="orders.html">我的订单</a>
+            <a href="admin.html">管理后台</a>
+        </nav>
+        <div class="userbox"><span id="userName">...</span><a href="javascript:void(0)" onclick="logout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <a class="muted small" href="index.html">← 返回商品列表</a>
+    <div id="content" style="margin-top:14px"></div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let product = null;
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname;
+        const id = new URLSearchParams(location.search).get('id');
+        if (!id) throw new Error('缺少商品编号');
+        product = await api('api/products/' + encodeURIComponent(id));
+        render();
+    }
+    function render() {
+        const box = document.getElementById('content');
+        box.innerHTML =
+            '<div class="panel">' +
+            '<div class="product-hero">' +
+            '<div class="product-image">' + esc(categoryName(product.category_code).slice(0, 2)) + '</div>' +
+            '<div>' +
+            '<span class="badge badge-blue">' + esc(categoryName(product.category_code)) + '</span>' +
+            '<h1 style="margin:12px 0 6px;font-size:24px">' + esc(product.name) + '</h1>' +
+            '<div style="color:#dc2626;font-size:28px;font-weight:800">¥' + money(product.price) + '</div>' +
+            '<p class="muted">' + esc(product.description || '暂无描述') + '</p>' +
+            '<p class="small muted">库存：' + esc(product.stock) + ' 件</p>' +
+            '<div class="notice">本次商品详情浏览已生成行为事件，并在后台实时上报广告平台，用于更新你的类目兴趣。</div>' +
+            '</div></div></div>' +
+            '<div class="panel">' +
+            '<h2 class="panel-title">立即购买 <small>本项目为模拟下单，不接入真实支付和物流</small></h2>' +
+            '<div class="two-col">' +
+            '<div>' +
+            '<div class="field"><label>购买数量</label><input id="quantity" type="number" min="1" value="1" style="width:120px"></div>' +
+            '<div class="field"><label>收货人</label><input id="receiverName" placeholder="例如：张三" style="width:100%"></div>' +
+            '<div class="field"><label>联系电话</label><input id="receiverPhone" placeholder="用于演示的模拟联系电话" style="width:100%"></div>' +
+            '<div class="field"><label>收货地址</label><input id="receiverAddress" placeholder="用于演示的模拟收货地址" style="width:100%"></div>' +
+            '<button class="btn btn-primary" id="buyBtn" type="button" style="min-width:160px">确认购买</button>' +
+            '<div id="msg" class="msg"></div>' +
+            '</div>' +
+            '<div class="panel" style="margin:0;background:#f8fafc">' +
+            '<b>购买后会怎样？</b><p class="muted small">订单成功后会产生一条 PLACE_ORDER 行为事件，广告平台进一步增加该商品类目的兴趣分。你可以在“我的订单”查看订单。</p>' +
+            '</div></div></div>';
+        document.getElementById('buyBtn').onclick = buy;
+    }
+    async function buy() {
+        const msg = document.getElementById('msg');
+        const btn = document.getElementById('buyBtn');
+        btn.disabled = true;
+        try {
+            const result = await api('api/orders', {
+                method: 'POST',
+                body: {
+                    product_id: product.product_id,
+                    quantity: Number(document.getElementById('quantity').value || 1),
+                    receiver_name: document.getElementById('receiverName').value.trim(),
+                    receiver_phone: document.getElementById('receiverPhone').value.trim(),
+                    receiver_address: document.getElementById('receiverAddress').value.trim()
+                }
+            });
+            showMsg(msg, '购买成功，订单号 ' + result.order_id + '，已产生下单行为事件。', true);
+            msg.innerHTML = '购买成功，订单号 <b>' + esc(result.order_id) + '</b>，已产生下单行为事件。 <a href="orders.html" style="color:#1d4ed8">查看订单</a>';
+            product.stock = Math.max(0, Number(product.stock) - Number(result.quantity || 1));
+            const stockEl = document.querySelector('.small.muted');
+            if (stockEl) stockEl.textContent = '库存：' + product.stock + ' 件';
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+    init().catch(error => { document.getElementById('content').innerHTML = '<div class="panel empty">' + esc(error.message) + '</div>'; });
+</script>
+</body>
+</html>

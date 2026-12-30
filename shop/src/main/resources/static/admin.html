@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>电商管理后台 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="admin.html">简购商城 · 后台</a>
+        <nav class="nav">
+            <a class="active" href="admin.html">商品与订单</a>
+            <a href="../ad/" target="_blank">广告投放平台 ↗</a>
+            <a href="index.html">商城前台</a>
+        </nav>
+        <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="notice" style="margin-bottom:16px">提示：广告的创建、提交审核、预算和投放数据都在广告平台完成。点击“广告投放平台”进入后，使用广告投放商账号登录。</div>
+    <div class="stats">
+        <div class="stat"><div class="label">在售商品</div><div class="value" id="statProducts">-</div></div>
+        <div class="stat"><div class="label">累计订单</div><div class="value" id="statOrders">-</div></div>
+        <div class="stat"><div class="label">行为事件</div><div class="value" id="statEvents">-</div></div>
+        <div class="stat"><div class="label">后台角色</div><div class="value" style="font-size:17px">电商管理员</div></div>
+    </div>
+
+    <div class="panel">
+        <h2 class="panel-title">商品管理 <small>新增、编辑、上下架</small></h2>
+        <div class="two-col">
+            <div>
+                <div class="toolbar">
+                    <input id="editId" type="hidden">
+                    <input id="name" placeholder="商品名称" style="flex:1;min-width:180px">
+                    <select id="category">
+                        <option value="DIGITAL">数码电子</option><option value="FASHION">服饰鞋包</option>
+                        <option value="BEAUTY">美妆个护</option><option value="FOOD">食品饮料</option>
+                        <option value="HOME">家居日用</option><option value="SPORTS">运动户外</option>
+                        <option value="BOOKS">图书文创</option><option value="OTHER">其他</option>
+                    </select>
+                </div>
+                <div class="toolbar">
+                    <input id="price" type="number" min="0" step="0.01" placeholder="价格" style="width:130px">
+                    <input id="stock" type="number" min="0" placeholder="库存" style="width:110px">
+                    <input id="description" placeholder="商品描述" style="flex:1;min-width:200px">
+                </div>
+                <div class="toolbar">
+                    <button class="btn btn-primary" id="saveBtn" type="button">保存商品</button>
+                    <button class="btn btn-secondary" id="cancelBtn" type="button">取消编辑</button>
+                    <span id="msg" class="msg" style="margin:0"></span>
+                </div>
+            </div>
+            <div class="notice">商品浏览与下单会自动产生行为事件。广告平台按类目累计兴趣，因此请确保商品类目填写正确。</div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>商品</th><th>类目</th><th>价格</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody id="productRows"></tbody></table></div>
+    </div>
+
+    <div class="panel">
+        <h2 class="panel-title">订单 <small>最近 200 条</small></h2>
+        <div class="table-wrap"><table><thead><tr><th>订单号</th><th>用户 UID</th><th>商品</th><th>金额</th><th>收货人</th><th>状态</th><th>时间</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+    </div>
+
+    <div class="panel">
+        <h2 class="panel-title">行为上报记录 <small>最近 100 条，用于核对商城到广告平台的数据链路</small></h2>
+        <div class="table-wrap"><table><thead><tr><th>事件 ID</th><th>UID</th><th>类型</th><th>商品</th><th>类目</th><th>状态</th><th>时间</th></tr></thead><tbody id="eventRows"></tbody></table></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let products = [];
+    async function init() {
+        const admin = await requireAdmin();
+        document.getElementById('adminName').textContent = admin.name;
+        await refresh();
+    }
+    async function refresh() {
+        const [ps, os, es] = await Promise.all([api('api/admin/products'), api('api/admin/orders'), api('api/admin/behavior-events')]);
+        products = ps;
+        renderProducts(); renderOrders(os); renderEvents(es);
+        document.getElementById('statProducts').textContent = ps.filter(p => p.status === 'ON_SALE').length;
+        document.getElementById('statOrders').textContent = os.length;
+        document.getElementById('statEvents').textContent = es.length;
+    }
+    function renderProducts() {
+        document.getElementById('productRows').innerHTML = products.map(p =>
+            '<tr><td><b>' + esc(p.name) + '</b><div class="muted small">' + esc(p.product_id) + '</div></td>' +
+            '<td>' + esc(categoryName(p.category_code)) + '</td><td>¥' + money(p.price) + '</td><td>' + esc(p.stock) + '</td>' +
+            '<td><span class="badge ' + (p.status === 'ON_SALE' ? 'badge-green' : 'badge-red') + '">' + (p.status === 'ON_SALE' ? '在售' : '下架') + '</span></td>' +
+            '<td class="nowrap"><button class="btn btn-secondary btn-small" onclick="editProduct(\'' + esc(p.product_id) + '\')">编辑</button> ' +
+            '<button class="btn btn-secondary btn-small" onclick="toggleProduct(\'' + esc(p.product_id) + '\')">' + (p.status === 'ON_SALE' ? '下架' : '上架') + '</button></td></tr>').join('');
+    }
+    function renderOrders(orders) {
+        document.getElementById('orderRows').innerHTML = orders.map(o => '<tr><td class="small">' + esc(o.order_id) + '</td><td class="small">' + esc(o.uid) + '</td>' +
+            '<td>' + (o.items || []).map(i => esc(i.product_name_snapshot) + ' × ' + esc(i.quantity)).join('<br>') + '</td><td>¥' + money(o.total_amount) + '</td>' +
+            '<td>' + esc(o.receiver_name) + '<div class="muted small">' + esc(o.receiver_phone) + '</div></td><td><span class="badge badge-green">' + esc(o.status) + '</span></td><td class="small muted">' + esc(when(o.created_at)) + '</td></tr>').join('') || '<tr><td colspan="7" class="empty">暂无订单</td></tr>';
+    }
+    function renderEvents(events) {
+        document.getElementById('eventRows').innerHTML = events.map(e => '<tr><td class="small">' + esc(e.event_id) + '</td><td class="small">' + esc(e.uid) + '</td><td>' + esc(e.event_type) + '</td><td>' + esc(e.product_id || '-') + '</td><td>' + esc(categoryName(e.category_code)) + '</td>' +
+            '<td><span class="badge ' + (e.report_status === 'SENT' ? 'badge-green' : 'badge-amber') + '">' + esc(e.report_status) + '</span></td><td class="small muted">' + esc(when(e.occurred_at)) + '</td></tr>').join('') || '<tr><td colspan="7" class="empty">暂无行为事件</td></tr>';
+    }
+    function editProduct(id) {
+        const p = products.find(x => x.product_id === id);
+        if (!p) return;
+        document.getElementById('editId').value = p.product_id;
+        document.getElementById('name').value = p.name;
+        document.getElementById('category').value = p.category_code;
+        document.getElementById('price').value = p.price;
+        document.getElementById('stock').value = p.stock;
+        document.getElementById('description').value = p.description || '';
+        document.getElementById('saveBtn').textContent = '更新商品';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    async function saveProduct() {
+        const body = {
+            name: document.getElementById('name').value.trim(),
+            category_code: document.getElementById('category').value,
+            price: document.getElementById('price').value,
+            stock: document.getElementById('stock').value,
+            description: document.getElementById('description').value.trim()
+        };
+        const id = document.getElementById('editId').value;
+        try {
+            if (id) await api('api/admin/products/' + encodeURIComponent(id), { method: 'PUT', body });
+            else await api('api/admin/products', { method: 'POST', body });
+            resetForm();
+            await refresh();
+            showMsg(document.getElementById('msg'), id ? '商品已更新' : '商品已创建', true);
+        } catch (error) { showMsg(document.getElementById('msg'), error.message); }
+    }
+    async function toggleProduct(id) {
+        const p = products.find(x => x.product_id === id);
+        if (!p) return;
+        try {
+            await api('api/admin/products/' + encodeURIComponent(id), { method: 'PUT', body: { status: p.status === 'ON_SALE' ? 'OFF_SHELF' : 'ON_SALE' } });
+            await refresh();
+        } catch (error) { alert(error.message); }
+    }
+    function resetForm() {
+        document.getElementById('editId').value = '';
+        ['name', 'price', 'stock', 'description'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('saveBtn').textContent = '保存商品';
+    }
+    document.getElementById('saveBtn').onclick = saveProduct;
+    document.getElementById('cancelBtn').onclick = resetForm;
+    init().catch(() => {});
+</script>
+</body>
+</html>

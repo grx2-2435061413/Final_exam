@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频详情 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+    <style>
+        .video-layout { display:grid; grid-template-columns:1.35fr .65fr; gap:20px; align-items:start; }
+        .video-player { width:100%; background:#0f172a; border-radius:14px; aspect-ratio:16/9; }
+        .video-title { font-size:24px; margin:15px 0 6px; }
+        .video-desc { color:#475569; white-space:pre-line; line-height:1.9; }
+        .side-ad { background:#fff; border:1px solid var(--line); border-radius:14px; padding:12px; }
+        .side-ad .label { font-size:11px; color:#94a3b8; margin-bottom:8px; }
+        .side-ad img { width:100%; border-radius:10px; background:#e2e8f0; }
+        .side-ad h3 { font-size:17px; margin:10px 0 6px; }
+        .side-ad .empty { padding:24px 8px; text-align:center; color:#94a3b8; font-size:13px; }
+        @media (max-width:800px) { .video-layout { grid-template-columns:1fr; } }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html" style="color:#7c3aed">微风视频</a>
+        <nav class="nav"><a href="index.html">首页</a><a href="admin.html">媒体后台</a><a href="../shop/" target="_blank">简购商城 ↗</a></nav>
+        <div class="userbox"><span id="userName">...</span><a href="javascript:void(0)" onclick="logout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <a class="muted small" href="index.html">← 返回视频首页</a>
+    <div id="videoArea" style="margin-top:16px"></div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname;
+        const id = new URLSearchParams(location.search).get('id');
+        if (!id) throw new Error('缺少视频编号');
+        const v = await api('api/videos/' + encodeURIComponent(id));
+        document.getElementById('videoArea').innerHTML =
+            '<div class="video-layout"><div><video class="video-player" controls preload="metadata" src="' + esc(v.video_url) + '"></video>' +
+            '<h1 class="video-title">' + esc(v.title) + '</h1>' +
+            '<div class="small muted"><span class="badge badge-blue">' + esc(v.content_category || '视频') + '</span> · ' + esc(when(v.published_at)) + '</div>' +
+            '<p class="video-desc">' + esc(v.content || v.summary || '') + '</p></div>' +
+            '<div class="side-ad"><div class="label">广告 · 播放页右侧</div><div id="adContent"><div class="empty">正在加载广告...</div></div></div></div>';
+        await loadAd();
+    }
+    async function loadAd() {
+        const box = document.getElementById('adContent');
+        try {
+            const data = await api('api/ad?slotId=slot_video_detail_side');
+            if (!data.ad) { box.innerHTML = '<div class="empty">暂无匹配广告</div>'; return; }
+            const ad = data.ad;
+            box.innerHTML = '<img src="' + esc(ad.image_url) + '" onerror="this.style.display=\'none\'" alt="广告图片">' +
+                '<a href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '"><h3>' + esc(ad.title) + '</h3></a>' +
+                '<p class="muted small">' + esc(ad.description || '') + '</p>' +
+                '<a class="btn btn-primary btn-small" href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '">查看商品</a>';
+            api('api/ad/impression', { method: 'POST', body: { request_id: ad.request_id, ad_id: ad.ad_id } }).catch(() => {});
+        } catch (error) { box.innerHTML = '<div class="empty">广告暂时不可用：' + esc(error.message) + '</div>'; }
+    }
+    init().catch(error => { document.getElementById('videoArea').innerHTML = '<div class="panel empty">' + esc(error.message) + '</div>'; });
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新闻媒体后台</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="admin.html" style="color:#1d4ed8">今日资讯 · 后台</a>
+        <nav class="nav">
+            <a class="active" href="admin.html">内容与广告位</a>
+            <a href="../ad/" target="_blank">广告平台（广告位提供者）↗</a>
+            <a href="index.html">新闻前台</a>
+        </nav>
+        <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="notice" style="margin-bottom:16px">广告位数据只在媒体站维护，保存后会同步到广告平台。曝光、点击和收入请使用广告位提供者账号进入广告平台查看。</div>
+    <div class="stats">
+        <div class="stat"><div class="label">已发布新闻</div><div class="value" id="statArticles">-</div></div>
+        <div class="stat"><div class="label">广告位</div><div class="value" id="statSlots">-</div></div>
+        <div class="stat"><div class="label">已同步广告位</div><div class="value" id="statSynced">-</div></div>
+        <div class="stat"><div class="label">本地广告位状态</div><div class="value" style="font-size:17px">独立数据库</div></div>
+    </div>
+
+    <div class="panel">
+        <h2 class="panel-title">新闻内容管理 <small>新增、编辑、发布、下架</small></h2>
+        <div class="toolbar">
+            <input id="editId" type="hidden">
+            <input id="title" placeholder="新闻标题" style="flex:1;min-width:220px">
+            <select id="contentCategory"><option value="科技">科技</option><option value="生活">生活</option><option value="运动">运动</option><option value="旅行">旅行</option><option value="阅读">阅读</option><option value="美食">美食</option></select>
+            <select id="status"><option value="DRAFT">草稿</option><option value="PUBLISHED">发布</option><option value="OFFLINE">下架</option></select>
+        </div>
+        <div class="field"><label>摘要</label><input id="summary" placeholder="一句话摘要" style="width:100%"></div>
+        <div class="field"><label>正文（换行分段）</label><textarea id="content" style="min-height:140px" placeholder="新闻正文"></textarea></div>
+        <div class="toolbar">
+            <button class="btn btn-primary" id="saveArticleBtn" type="button">保存新闻</button>
+            <button class="btn btn-secondary" id="cancelArticleBtn" type="button">取消编辑</button>
+            <span id="articleMsg" class="msg" style="margin:0"></span>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>标题</th><th>分类</th><th>状态</th><th>发布时间</th><th>操作</th></tr></thead><tbody id="articleRows"></tbody></table></div>
+    </div>
+
+    <div class="panel">
+        <h2 class="panel-title">广告位管理 <small>广告位是本媒体提供给广告平台的资源</small></h2>
+        <div class="toolbar">
+            <input id="slotName" placeholder="广告位名称" style="flex:1;min-width:180px">
+            <input id="slotPosition" placeholder="页面位置代码，如 news_home_top" style="flex:1;min-width:220px">
+            <button class="btn btn-primary" id="createSlotBtn" type="button">新增广告位</button>
+            <span id="slotMsg" class="msg" style="margin:0"></span>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>广告位 ID</th><th>名称</th><th>位置</th><th>状态</th><th>同步状态</th><th>操作</th></tr></thead><tbody id="slotRows"></tbody></table></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let articles = [];
+    let slots = [];
+    async function init() {
+        const admin = await requireAdmin();
+        document.getElementById('adminName').textContent = admin.name;
+        await refresh();
+    }
+    async function refresh() {
+        const [a, s] = await Promise.all([api('api/admin/articles'), api('api/admin/slots')]);
+        articles = a; slots = s;
+        document.getElementById('statArticles').textContent = a.filter(x => x.status === 'PUBLISHED').length;
+        document.getElementById('statSlots').textContent = s.length;
+        document.getElementById('statSynced').textContent = s.filter(x => x.sync_status === 'SYNCED').length;
+        renderArticles(); renderSlots();
+    }
+    function renderArticles() {
+        document.getElementById('articleRows').innerHTML = articles.map(a => '<tr><td><b>' + esc(a.title) + '</b><div class="small muted">' + esc(a.article_id) + '</div></td><td>' + esc(a.content_category || '-') + '</td>' +
+            '<td><span class="badge ' + (a.status === 'PUBLISHED' ? 'badge-green' : a.status === 'OFFLINE' ? 'badge-red' : 'badge-amber') + '">' + (a.status === 'PUBLISHED' ? '已发布' : a.status === 'OFFLINE' ? '已下架' : '草稿') + '</span></td><td class="small muted">' + esc(when(a.published_at)) + '</td>' +
+            '<td><button class="btn btn-secondary btn-small" onclick="editArticle(\'' + esc(a.article_id) + '\')">编辑</button></td></tr>').join('') || '<tr><td colspan="5" class="empty">暂无新闻</td></tr>';
+    }
+    function editArticle(id) {
+        const a = articles.find(x => x.article_id === id);
+        if (!a) return;
+        document.getElementById('editId').value = a.article_id;
+        document.getElementById('title').value = a.title;
+        document.getElementById('contentCategory').value = a.content_category || '生活';
+        document.getElementById('status').value = a.status;
+        document.getElementById('summary').value = a.summary || '';
+        document.getElementById('content').value = a.content || '';
+        document.getElementById('saveArticleBtn').textContent = '更新新闻';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    async function saveArticle() {
+        const id = document.getElementById('editId').value;
+        const body = {
+            title: document.getElementById('title').value.trim(),
+            summary: document.getElementById('summary').value.trim(),
+            content: document.getElementById('content').value.trim(),
+            content_category: document.getElementById('contentCategory').value,
+            status: document.getElementById('status').value
+        };
+        try {
+            if (id) await api('api/admin/articles/' + encodeURIComponent(id), { method: 'PUT', body });
+            else await api('api/admin/articles', { method: 'POST', body });
+            resetArticleForm();
+            await refresh();
+            showMsg(document.getElementById('articleMsg'), id ? '新闻已更新' : '新闻已创建', true);
+        } catch (error) { showMsg(document.getElementById('articleMsg'), error.message); }
+    }
+    function resetArticleForm() {
+        document.getElementById('editId').value = '';
+        ['title','summary','content'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('saveArticleBtn').textContent = '保存新闻';
+    }
+    document.getElementById('saveArticleBtn').onclick = saveArticle;
+    document.getElementById('cancelArticleBtn').onclick = resetArticleForm;
+    function renderSlots() {
+        document.getElementById('slotRows').innerHTML = slots.map(s => '<tr><td class="small">' + esc(s.slot_id) + '</td><td>' + esc(s.slot_name) + '</td><td>' + esc(s.position_code || '-') + '</td>' +
+            '<td><span class="badge ' + (s.status === 'ENABLED' ? 'badge-green' : 'badge-red') + '">' + (s.status === 'ENABLED' ? '启用' : '停用') + '</span></td>' +
+            '<td><span class="badge ' + (s.sync_status === 'SYNCED' ? 'badge-green' : s.sync_status === 'FAILED' ? 'badge-red' : 'badge-amber') + '">' + esc(s.sync_status) + '</span></td>' +
+            '<td class="nowrap"><button class="btn btn-secondary btn-small" onclick="toggleSlot(\'' + esc(s.slot_id) + '\',\'' + (s.status === 'ENABLED' ? 'DISABLED' : 'ENABLED') + '\')">' + (s.status === 'ENABLED' ? '停用' : '启用') + '</button> ' +
+            '<button class="btn btn-primary btn-small" onclick="syncSlot(\'' + esc(s.slot_id) + '\')">同步</button></td></tr>').join('') || '<tr><td colspan="6" class="empty">暂无广告位</td></tr>';
+    }
+    async function toggleSlot(id, status) {
+        try { await api('api/admin/slots/' + encodeURIComponent(id), { method: 'PUT', body: { status } }); await refresh(); } catch (error) { alert(error.message); }
+    }
+    async function syncSlot(id) {
+        try { await api('api/admin/slots/' + encodeURIComponent(id) + '/sync', { method: 'POST' }); await refresh(); } catch (error) { alert(error.message); }
+    }
+    document.getElementById('createSlotBtn').onclick = async () => {
+        try {
+            await api('api/admin/slots', { method: 'POST', body: { slot_name: document.getElementById('slotName').value.trim(), position_code: document.getElementById('slotPosition').value.trim() } });
+            document.getElementById('slotName').value = ''; document.getElementById('slotPosition').value = '';
+            await refresh();
+        } catch (error) { showMsg(document.getElementById('slotMsg'), error.message); }
+    };
+    init().catch(error => { document.getElementById('articleRows').innerHTML = '<tr><td colspan="5" class="empty">' + esc(error.message) + '</td></tr>'; });
+</script>
+</body>
+</html>
