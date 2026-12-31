@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史记录 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="index.html">微风<span>视频</span></a>
+        <div class="header-links">
+            <a class="header-link" href="index.html">首页</a>
+        </div>
+        <form class="search-box" id="searchForm">
+            <input id="keyword" type="search" placeholder="搜索视频" autocomplete="off">
+            <button type="submit">搜索</button>
+        </form>
+        <div class="user-box">
+            <div class="user-menu">
+                <button class="user-btn" id="userMenuBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span id="userName"></span><span class="caret">▾</span>
+                </button>
+                <div class="user-dropdown hidden" id="userDropdown">
+                    <a href="history.html" class="active">历史记录</a>
+                    <a href="favorites.html">收藏夹</a>
+                </div>
+            </div>
+            <button class="link-btn" type="button" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+</header>
+
+<div class="page">
+    <div class="section-head">
+        <h1 class="section-title">历史记录</h1>
+        <span class="section-count">最近 7 天</span>
+    </div>
+    <div class="video-grid" id="grid"></div>
+    <div class="empty hidden" id="empty">最近 7 天还没有观看记录</div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    document.getElementById('searchForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const keyword = document.getElementById('keyword').value.trim();
+        location.href = 'index.html' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
+    });
+
+    async function init() {
+        const me = await requireUser();
+        bindUserHeader(me);
+        const list = await api('api/history');
+        document.getElementById('grid').innerHTML = list.map(v => videoCard(v, '观看于 ' + when(v.watched_at))).join('');
+        document.getElementById('empty').classList.toggle('hidden', list.length > 0);
+    }
+
+    init().catch(error => {
+        document.getElementById('grid').innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+    });
+</script>
+</body>
+</html>

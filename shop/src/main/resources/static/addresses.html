@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>收货信息 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">购物中心</a>
+            <a href="cart.html">购物车<span id="cartCount"></span></a>
+            <a href="orders.html">我的订单</a>
+        </nav>
+        <div class="userbox" id="userbox"></div>
+    </div>
+</div>
+<div class="page">
+    <div class="panel">
+        <h2 class="panel-title">创建新的收货信息</h2>
+        <form id="createForm">
+            <div class="field"><label for="newName">收货人</label><input id="newName" maxlength="50" placeholder="请输入收货人姓名" required></div>
+            <div class="field"><label for="newPhone">联系电话</label><input id="newPhone" type="tel" inputmode="numeric" maxlength="6" pattern="^\d{6}$" placeholder="请输入 6 位联系电话" required></div>
+            <div class="field"><label for="newAddress">收货地址</label><input id="newAddress" maxlength="255" placeholder="请输入详细收货地址" required></div>
+            <button class="btn btn-primary" id="createBtn" type="submit">新建收货信息</button>
+            <span id="createMsg" class="msg" style="margin-left:10px"></span>
+        </form>
+    </div>
+
+    <div class="panel">
+        <h2 class="panel-title">收货信息管理</h2>
+        <div id="addressList" class="empty">加载中...</div>
+        <div id="listMsg" class="msg"></div>
+        <div class="order-actions">
+            <a class="btn btn-secondary" href="index.html">返回主界面</a>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay hidden" id="deleteOverlay">
+    <div class="modal-card">
+        <h3>是否确认删除</h3>
+        <p>删除后将无法恢复该收货信息。</p>
+        <div class="modal-actions">
+            <button class="btn btn-secondary" id="deleteCancelBtn" type="button">取消</button>
+            <button class="btn btn-primary" id="deleteConfirmBtn" type="button">确认删除</button>
+        </div>
+    </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    let addresses = [];
+    let pendingDeleteId = '';
+
+    async function init() {
+        const me = await requireUser();
+        initUserHeader(me);
+        await load();
+        refreshCartCount();
+    }
+
+    async function load() {
+        addresses = await api('api/addresses');
+        render();
+    }
+
+    function render() {
+        const box = document.getElementById('addressList');
+        if (!addresses.length) {
+            box.className = 'empty';
+            box.textContent = '还没有收货信息，请在上方创建。';
+            return;
+        }
+        box.className = '';
+        box.innerHTML = addresses.map(address =>
+            '<div class="address-grid" id="row-' + esc(address.address_id) + '">' +
+            '<input data-field="receiver_name" maxlength="50" value="' + esc(address.receiver_name) + '" placeholder="收货人" aria-label="收货人">' +
+            '<input data-field="receiver_phone" maxlength="6" inputmode="numeric" value="' + esc(address.receiver_phone) + '" placeholder="联系电话" aria-label="联系电话">' +
+            '<input data-field="receiver_address" maxlength="255" value="' + esc(address.receiver_address) + '" placeholder="收货地址" aria-label="收货地址">' +
+            '<div class="address-tools">' +
+            '<button class="btn btn-primary btn-small" type="button" onclick="saveAddress(\'' + esc(address.address_id) + '\')">保存</button>' +
+            '<button class="btn btn-danger btn-small" type="button" onclick="askDelete(\'' + esc(address.address_id) + '\')">删除</button>' +
+            '</div></div>').join('');
+    }
+
+    function rowValues(addressId) {
+        const row = document.getElementById('row-' + addressId);
+        const values = {};
+        row.querySelectorAll('input[data-field]').forEach(input => { values[input.dataset.field] = input.value.trim(); });
+        return values;
+    }
+
+    async function saveAddress(addressId) {
+        const msg = document.getElementById('listMsg');
+        const values = rowValues(addressId);
+        try {
+            await api('api/addresses/' + encodeURIComponent(addressId), { method: 'PUT', body: values });
+            await load();
+            showMsg(msg, '收货信息已保存', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        }
+    }
+
+    function askDelete(addressId) {
+        pendingDeleteId = addressId;
+        document.getElementById('deleteOverlay').classList.remove('hidden');
+    }
+
+    function closeDelete() {
+        pendingDeleteId = '';
+        document.getElementById('deleteOverlay').classList.add('hidden');
+    }
+
+    document.getElementById('deleteCancelBtn').onclick = closeDelete;
+    document.getElementById('deleteConfirmBtn').onclick = async () => {
+        const id = pendingDeleteId;
+        if (!id) return;
+        const btn = document.getElementById('deleteConfirmBtn');
+        btn.disabled = true;
+        try {
+            await api('api/addresses/' + encodeURIComponent(id), { method: 'DELETE' });
+            closeDelete();
+            await load();
+            showMsg(document.getElementById('listMsg'), '收货信息已删除', true);
+        } catch (error) {
+            closeDelete();
+            showMsg(document.getElementById('listMsg'), error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    };
+
+    document.getElementById('createForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const btn = document.getElementById('createBtn');
+        const msg = document.getElementById('createMsg');
+        btn.disabled = true;
+        try {
+            await api('api/addresses', {
+                method: 'POST',
+                body: {
+                    receiver_name: document.getElementById('newName').value.trim(),
+                    receiver_phone: document.getElementById('newPhone').value.trim(),
+                    receiver_address: document.getElementById('newAddress').value.trim()
+                }
+            });
+            document.getElementById('newName').value = '';
+            document.getElementById('newPhone').value = '';
+            document.getElementById('newAddress').value = '';
+            await load();
+            showMsg(msg, '收货信息已创建', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    });
+
+    init().catch(error => {
+        const box = document.getElementById('addressList');
+        box.className = 'empty';
+        box.textContent = error.message;
+    });
+</script>
+</body>
+</html>

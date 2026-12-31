@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>找回密码 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="auth-page">
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="auth-mark">闻</div>
+        <h1>今日资讯</h1>
+        <p>设置一个新密码，继续阅读</p>
+    </div>
+
+    <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" id="tabUser" type="button" data-role="user">用户</button>
+        <button class="auth-tab" id="tabAdmin" type="button" data-role="admin">新闻管家</button>
+    </div>
+
+    <form id="userForm" class="auth-panel active" novalidate>
+        <div id="lockedNotice" class="code-hint hidden" style="margin-bottom:14px;background:#fff7ed;border-color:#fed7aa;color:#9a3412">
+            密码错误次数已达上限，请设置新密码后重新登录。
+        </div>
+        <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" type="tel" maxlength="6" inputmode="numeric" placeholder="请输入注册时的 6 位手机号" autocomplete="tel">
+        </div>
+        <div class="field">
+            <label for="password">新密码</label>
+            <input id="password" type="password" maxlength="64" placeholder="至少 6 位" autocomplete="new-password">
+        </div>
+        <div class="field">
+            <label for="confirmPassword">确认新密码</label>
+            <input id="confirmPassword" type="password" maxlength="64" placeholder="请再次输入新密码" autocomplete="new-password">
+        </div>
+        <button class="btn btn-primary btn-block" id="submitBtn" type="submit">重置密码</button>
+        <div id="msg" class="msg"></div>
+        <div class="auth-links">
+            <a href="login.html">想起来了？返回登录</a>
+            <a href="register.html">还没有账号？去注册</a>
+        </div>
+        <div class="auth-demo-actions">
+            <button class="btn btn-secondary btn-block" id="demoUserBtn" type="button">演示账号一键登录</button>
+        </div>
+    </form>
+
+    <div id="adminPanel" class="auth-panel">
+        <button class="btn btn-secondary btn-block" id="demoAdminBtn" type="button">演示账号一键登录</button>
+        <div class="auth-divider"></div>
+        <a class="btn btn-primary btn-block" href="login.html?role=admin">前往新闻管家登录</a>
+    </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const userForm = document.getElementById('userForm');
+    const adminPanel = document.getElementById('adminPanel');
+    const msg = document.getElementById('msg');
+
+    function activateRole(role) {
+        const isAdmin = role === 'admin';
+        document.getElementById('tabUser').classList.toggle('active', !isAdmin);
+        document.getElementById('tabAdmin').classList.toggle('active', isAdmin);
+        userForm.classList.toggle('active', !isAdmin);
+        adminPanel.classList.toggle('active', isAdmin);
+        const url = new URL(location.href);
+        if (isAdmin) url.searchParams.set('role', 'admin');
+        else url.searchParams.delete('role');
+        history.replaceState(null, '', url);
+    }
+
+    document.getElementById('tabUser').onclick = () => activateRole('user');
+    document.getElementById('tabAdmin').onclick = () => activateRole('admin');
+
+    if (params.get('phone')) document.getElementById('phone').value = params.get('phone');
+    if (params.get('locked') === '1') document.getElementById('lockedNotice').classList.remove('hidden');
+
+    userForm.onsubmit = async event => {
+        event.preventDefault();
+        showMsg(msg, '');
+        const phone = document.getElementById('phone').value.trim();
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+        if (!/^\d{6}$/.test(phone)) {
+            showMsg(msg, '请输入正确的 6 位手机号');
+            return;
+        }
+        if (password.length < 6) {
+            showMsg(msg, '新密码至少 6 位');
+            return;
+        }
+        if (password !== confirmPassword) {
+            showMsg(msg, '两次输入的密码不一致');
+            return;
+        }
+        const button = document.getElementById('submitBtn');
+        button.disabled = true;
+        try {
+            await api('api/auth/forgot', {
+                method: 'POST',
+                body: { phone, password, confirm_password: confirmPassword }
+            });
+            showMsg(msg, '密码已重置，正在前往登录…', true);
+            setTimeout(() => location.replace('login.html?phone=' + encodeURIComponent(phone)), 900);
+        } catch (error) {
+            if (error.code === 'PHONE_NOT_FOUND') {
+                showMsg(msg, '该手机号还没有注册，正在前往注册…');
+                setTimeout(() => location.replace('register.html?phone=' + encodeURIComponent(phone)), 900);
+                return;
+            }
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    document.getElementById('demoUserBtn').onclick = async () => {
+        const button = document.getElementById('demoUserBtn');
+        showMsg(msg, '');
+        button.disabled = true;
+        try {
+            await demoLoginUser(true);
+            location.replace('index.html');
+        } catch (error) {
+            showMsg(msg, error.message);
+            button.disabled = false;
+        }
+    };
+
+    document.getElementById('demoAdminBtn').onclick = async () => {
+        try {
+            await demoLoginAdmin(true);
+            location.replace('admin.html');
+        } catch (error) {
+            alert(error.message);
+        }
+    };
+
+    activateRole(params.get('role') === 'admin' ? 'admin' : 'user');
+</script>
+</body>
+</html>

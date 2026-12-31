@@ -1,0 +1,72 @@
+const CATEGORY_NAMES = {
+    DIGITAL: '数码', FASHION: '服装', HOME: '家居', FOOD: '食品',
+    BOOKS: '图书', SPORTS: '体育'
+};
+
+function esc(value) {
+    return String(value == null ? '' : value)
+        .replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;').replaceAll("'", '&#039;');
+}
+
+function money(value) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
+}
+
+function when(value) {
+    if (!value) return '';
+    return String(value).replace('T', ' ').slice(0, 19);
+}
+
+async function api(path, options = {}) {
+    const opts = { ...options, headers: { ...(options.headers || {}) } };
+    if (opts.body && typeof opts.body !== 'string') {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(opts.body);
+    }
+    const response = await fetch(path, opts);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        const error = new Error(data.error || '请求失败');
+        error.status = response.status;
+        throw error;
+    }
+    return data;
+}
+
+async function requireAdmin() {
+    try {
+        return await api('api/admin/me');
+    } catch (error) {
+        if (error.status === 401) {
+            location.replace('index.html');
+        }
+        throw error;
+    }
+}
+
+function logout() {
+    location.href = 'logout';
+}
+
+function adminLogout() {
+    api('api/admin/logout', { method: 'POST' }).catch(() => {}).finally(() => location.replace('index.html'));
+}
+
+function roleHome(role) {
+    if (role === 'PLATFORM_ADMIN') return 'system.html';
+    if (role === 'ADVERTISER') return 'advertiser.html';
+    if (role === 'PUBLISHER') return 'publisher.html';
+    return 'index.html';
+}
+
+function showMsg(el, text, ok = false) {
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('ok', ok);
+}
+
+function categoryName(code) {
+    return CATEGORY_NAMES[code] || code || '其他';
+}

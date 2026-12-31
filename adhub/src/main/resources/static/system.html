@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>择点广告 · 平台管理</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="side-brand">择点广告<small>平台管理</small></div>
+        <nav class="side-nav" id="sideNav">
+            <button type="button" data-tab="data" class="active">数据详情</button>
+            <button type="button" data-tab="review">广告审核</button>
+            <button type="button" data-tab="interests">兴趣档案</button>
+            <button type="button" data-tab="members">会员管理</button>
+            <button type="button" data-tab="userpath">用户路径</button>
+            <button type="button" data-tab="diagnosis">投放诊断</button>
+        </nav>
+    </aside>
+    <div class="main">
+        <div class="main-top">
+            <h1 id="pageTitle">数据详情</h1>
+            <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出登录</a></div>
+        </div>
+        <div class="main-body">
+            <div id="tab-data">
+                <div class="stats">
+                    <div class="stat"><div class="label">会员</div><div class="value" id="statMembers">-</div></div>
+                    <div class="stat"><div class="label">广告总数</div><div class="value" id="statAds">-</div></div>
+                    <div class="stat"><div class="label">有效曝光 / 点击</div><div class="value" id="statEvents" style="font-size:17px">-</div></div>
+                    <div class="stat"><div class="label">平台服务费收入</div><div class="value" id="statCommission" style="font-size:17px">-</div></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head"><h2>收入与结算</h2></div>
+                    <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+                        <div class="stat"><div class="label">广告消费（流水）</div><div class="value" id="finGross" style="font-size:18px">-</div></div>
+                        <div class="stat"><div class="label">平台服务费</div><div class="value" id="finCommission" style="font-size:18px">-</div></div>
+                        <div class="stat"><div class="label">媒体应结</div><div class="value" id="finMedia" style="font-size:18px">-</div></div>
+                    </div>
+                    <div class="toolbar">
+                        <input id="settleDate" type="date">
+                        <button class="btn btn-primary" id="generateBtn" type="button">生成该日结算单</button>
+                        <button class="btn btn-secondary" id="refreshSettlementBtn" type="button">刷新列表</button>
+                        <span id="financeMsg" class="msg" style="margin:0"></span>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>媒体</th><th>周期</th><th>曝光</th><th>点击</th><th>广告消费</th><th>平台服务费</th><th>媒体应结</th><th>状态</th><th>操作</th></tr></thead><tbody id="settlementRows"></tbody></table></div>
+                </div>
+            </div>
+
+            <div class="panel hidden" id="tab-review">
+                <div class="panel-head"><h2>待审核广告</h2></div>
+                <div class="table-wrap"><table><thead><tr><th>广告</th><th>会员</th><th>定向</th><th>计费 / 出价</th><th>预算</th><th>投放时间</th><th>操作</th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+            </div>
+
+            <div class="panel hidden" id="tab-interests">
+                <div class="panel-head"><h2>兴趣档案</h2></div>
+                <div class="toolbar">
+                    <select id="interestCategory"><option value="">全部类目</option></select>
+                    <input id="interestUid" placeholder="请输入手机号" style="flex:1;min-width:220px">
+                    <button class="btn btn-primary" id="searchInterestBtn" type="button">查询</button>
+                </div>
+                <div class="table-wrap"><table><thead><tr><th>手机号</th><th>类目</th><th>兴趣分</th><th>来源</th><th>更新时间</th></tr></thead><tbody id="interestRows"></tbody></table></div>
+            </div>
+
+            <div class="panel hidden" id="tab-members">
+                <div class="panel-head"><h2>会员管理</h2></div>
+                <div class="toolbar">
+                    <select id="memberType"><option value="ECOMMERCE">电商会员</option><option value="MEDIA">媒体会员</option></select>
+                    <input id="memberName" placeholder="会员名称" style="flex:1;min-width:150px">
+                    <input id="memberSite" placeholder="站点地址" style="flex:1;min-width:200px">
+                </div>
+                <div class="toolbar">
+                    <input id="memberLogin" placeholder="后台登录名" style="flex:1;min-width:140px">
+                    <input id="memberPassword" type="password" placeholder="后台密码" style="flex:1;min-width:160px">
+                    <button class="btn btn-primary" id="createMemberBtn" type="button">创建会员</button>
+                </div>
+                <div id="memberMsg" class="msg"></div>
+                <div class="table-wrap"><table><thead><tr><th>会员</th><th>类型</th><th>站点</th><th>接口凭证</th><th>状态</th><th>操作</th></tr></thead><tbody id="memberRows"></tbody></table></div>
+            </div>
+
+            <div class="panel hidden" id="tab-userpath">
+                <div class="panel-head"><h2>用户路径</h2></div>
+                <div class="toolbar">
+                    <input id="pathPhone" placeholder="请输入 6 位手机号" maxlength="6" style="flex:1;min-width:220px">
+                    <button class="btn btn-primary" id="searchPathBtn" type="button">查询</button>
+                    <span id="pathMsg" class="msg" style="margin:0"></span>
+                </div>
+                <div id="pathResult" class="hidden">
+                    <div class="stats" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+                        <div class="stat"><div class="label">广告请求</div><div class="value" id="pathRequests">0</div></div>
+                        <div class="stat"><div class="label">有效曝光</div><div class="value" id="pathImpressions">0</div></div>
+                        <div class="stat"><div class="label">有效点击</div><div class="value" id="pathClicks">0</div></div>
+                        <div class="stat"><div class="label">广告消费</div><div class="value" id="pathSpend" style="font-size:18px">¥0.00</div></div>
+                    </div>
+                    <div class="grid-2" style="margin-bottom:18px">
+                        <div class="panel" style="margin:0">
+                            <div class="panel-head"><h2>兴趣档案</h2></div>
+                            <div class="table-wrap"><table><thead><tr><th>类目</th><th>兴趣分</th><th>更新时间</th></tr></thead><tbody id="pathInterestRows"></tbody></table></div>
+                        </div>
+                        <div class="panel" style="margin:0">
+                            <div class="panel-head"><h2>行为统计</h2></div>
+                            <div class="table-wrap"><table><thead><tr><th>行为</th><th>次数</th></tr></thead><tbody id="pathBehaviorRows"></tbody></table></div>
+                        </div>
+                    </div>
+                    <div class="panel" style="margin:0">
+                        <div class="panel-head"><h2>活动时间线</h2></div>
+                        <div id="pathTimeline" class="timeline"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel hidden" id="tab-diagnosis">
+                <div class="panel-head">
+                    <h2>投放诊断</h2>
+                    <button class="btn btn-secondary btn-small" id="refreshDiagnosisBtn" type="button">刷新</button>
+                </div>
+                <div class="grid-2" style="margin-bottom:18px">
+                    <div class="panel" style="margin:0">
+                        <div class="panel-head"><h2>预警</h2></div>
+                        <ul class="list" id="diagnosisAlerts"></ul>
+                    </div>
+                    <div class="panel" style="margin:0">
+                        <div class="panel-head"><h2>建议</h2></div>
+                        <ul class="list" id="diagnosisRecommendations"></ul>
+                    </div>
+                </div>
+                <div class="panel" style="margin:0 0 18px">
+                    <div class="panel-head"><h2>类目需求与广告供给</h2></div>
+                    <div class="table-wrap"><table><thead><tr><th>类目</th><th>兴趣需求</th><th>在投广告</th><th>类目消费</th></tr></thead><tbody id="diagnosisCategories"></tbody></table></div>
+                </div>
+                <div class="panel" style="margin:0 0 18px">
+                    <div class="panel-head"><h2>媒体表现</h2></div>
+                    <div class="table-wrap"><table><thead><tr><th>媒体</th><th>广告请求</th><th>有效曝光</th><th>有效点击</th><th>点击率</th><th>广告消费</th><th>媒体收入</th></tr></thead><tbody id="diagnosisMedia"></tbody></table></div>
+                </div>
+                <div class="panel" style="margin:0">
+                    <div class="panel-head"><h2>广告消费排行</h2></div>
+                    <div class="table-wrap"><table><thead><tr><th>广告</th><th>投放商</th><th>类目</th><th>消费</th><th>总预算</th><th>状态</th></tr></thead><tbody id="diagnosisTopAds"></tbody></table></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    const TAB_TITLES = {
+        data: '数据详情', review: '广告审核', interests: '兴趣档案',
+        members: '会员管理', userpath: '用户路径', diagnosis: '投放诊断'
+    };
+    const AD_STATUS = { DRAFT: '草稿', PENDING: '待审核', REJECTED: '已驳回', APPROVED: '已通过', SERVING: '投放中', PAUSED: '已暂停', ENDED: '已结束', NOT_STARTED: '未开始', BUDGET_EXHAUSTED: '预算耗尽' };
+
+    async function init() {
+        const me = await requireAdmin();
+        if (me.role !== 'PLATFORM_ADMIN') {
+            location.replace(roleHome(me.role));
+            return;
+        }
+        document.getElementById('adminName').textContent = me.name;
+        document.getElementById('settleDate').value = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        await loadCategories();
+        selectTab('data');
+    }
+
+    function selectTab(tab) {
+        document.querySelectorAll('#sideNav button').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+        document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || '';
+        ['data', 'review', 'interests', 'members', 'userpath', 'diagnosis'].forEach(name => {
+            document.getElementById('tab-' + name).classList.toggle('hidden', name !== tab);
+        });
+        if (tab === 'data') {
+            refreshStats().catch(error => alert(error.message));
+            loadSettlements().catch(error => alert(error.message));
+        } else if (tab === 'review') {
+            loadReview().catch(error => alert(error.message));
+        } else if (tab === 'interests') {
+            searchInterests().catch(error => alert(error.message));
+        } else if (tab === 'members') {
+            loadMembers().catch(error => alert(error.message));
+        } else if (tab === 'diagnosis') {
+            loadDiagnosis().catch(error => alert(error.message));
+        }
+    }
+    document.querySelectorAll('#sideNav button').forEach(btn => btn.onclick = () => selectTab(btn.dataset.tab));
+
+    async function refreshStats() {
+        const s = await api('api/admin/system/stats');
+        document.getElementById('statMembers').textContent = s.members_active + ' / ' + s.members;
+        document.getElementById('statAds').textContent = s.ads + '（待审 ' + s.ads_pending + '）';
+        document.getElementById('statEvents').textContent = s.impressions + ' / ' + s.clicks;
+        document.getElementById('statCommission').textContent = '¥' + money(s.commission);
+        document.getElementById('finGross').textContent = '¥' + money(s.gross);
+        document.getElementById('finCommission').textContent = '¥' + money(s.commission);
+        document.getElementById('finMedia').textContent = '¥' + money(s.media_payable);
+    }
+
+    async function loadReview() {
+        const ads = await api('api/admin/system/ads?status=PENDING');
+        document.getElementById('reviewRows').innerHTML = ads.map(a => '<tr>' +
+            '<td><b>' + esc(a.title) + '</b><div class="muted small">' + esc(a.ad_name) + '</div><a class="small" style="color:#1d4ed8" target="_blank" href="' + esc(a.landing_url) + '">落地页 ↗</a></td>' +
+            '<td>' + esc(a.member_name || a.member_id) + '</td><td>' + esc(categoryName(a.target_category_code)) + '</td>' +
+            '<td>' + esc(a.billing_mode) + '<br><span class="small">¥' + money(a.bid) + (a.billing_mode === 'CPM' ? ' / 千次曝光' : ' / 点击') + '</span></td>' +
+            '<td>总 ¥' + money(a.budget_total) + '<div class="small muted">日 ¥' + money(a.budget_daily) + '</div></td>' +
+            '<td class="small">' + esc(when(a.start_time)) + '<br>至 ' + esc(when(a.end_time)) + '</td>' +
+            '<td class="nowrap"><button class="btn btn-primary btn-small" onclick="reviewAd(\'' + esc(a.ad_id) + '\',\'APPROVE\')">通过</button> ' +
+            '<button class="btn btn-danger btn-small" onclick="reviewAd(\'' + esc(a.ad_id) + '\',\'REJECT\')">驳回</button></td></tr>').join('') || '<tr><td colspan="7" class="empty">当前没有待审核广告</td></tr>';
+    }
+    async function reviewAd(id, action) {
+        let reason = '';
+        if (action === 'REJECT') {
+            reason = prompt('请输入驳回原因');
+            if (reason === null) return;
+            if (!reason.trim()) { alert('驳回原因不能为空'); return; }
+        }
+        try {
+            await api('api/admin/system/ads/' + encodeURIComponent(id) + '/review', { method: 'POST', body: { action, reason } });
+            await Promise.all([loadReview(), refreshStats()]);
+        } catch (error) { alert(error.message); }
+    }
+
+    async function loadMembers() {
+        const members = await api('api/admin/system/members');
+        document.getElementById('memberRows').innerHTML = members.map(m => '<tr><td><b>' + esc(m.member_name) + '</b></td><td>' + (m.member_type === 'ECOMMERCE' ? '电商' : '媒体') + '</td>' +
+            '<td class="small">' + esc(m.site_url || '-') + '</td><td class="small">app_id: ' + esc(m.app_id) + '<br>secret: ' + esc(m.app_secret) + '</td>' +
+            '<td><span class="badge ' + (m.status === 'ACTIVE' ? 'badge-green' : 'badge-red') + '">' + (m.status === 'ACTIVE' ? '正常' : '禁用') + '</span></td>' +
+            '<td><button class="btn btn-secondary btn-small" onclick="toggleMember(\'' + esc(m.member_id) + '\',\'' + (m.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE') + '\')">' + (m.status === 'ACTIVE' ? '禁用' : '启用') + '</button></td></tr>').join('');
+    }
+    async function toggleMember(id, status) {
+        try { await api('api/admin/system/members/' + encodeURIComponent(id) + '/status', { method: 'POST', body: { status } }); await loadMembers(); await refreshStats(); } catch (error) { alert(error.message); }
+    }
+    document.getElementById('createMemberBtn').onclick = async () => {
+        const msg = document.getElementById('memberMsg');
+        try {
+            const data = await api('api/admin/system/members', { method: 'POST', body: {
+                member_type: document.getElementById('memberType').value,
+                member_name: document.getElementById('memberName').value.trim(),
+                site_url: document.getElementById('memberSite').value.trim(),
+                login_name: document.getElementById('memberLogin').value.trim(),
+                password: document.getElementById('memberPassword').value
+            }});
+            showMsg(msg, '会员创建成功。接口凭证 app_id=' + data.app_id + '，app_secret=' + data.app_secret + '，后台账号=' + data.login_name, true);
+            document.getElementById('memberName').value = ''; document.getElementById('memberSite').value = ''; document.getElementById('memberLogin').value = ''; document.getElementById('memberPassword').value = '';
+            await Promise.all([loadMembers(), refreshStats()]);
+        } catch (error) { showMsg(msg, error.message); }
+    };
+
+    async function loadCategories() {
+        const categories = await api('api/admin/system/categories');
+        document.getElementById('interestCategory').innerHTML = '<option value="">全部类目</option>' +
+            categories.map(c => '<option value="' + esc(c.category_code) + '">' + esc(c.category_name) + '</option>').join('');
+    }
+    async function searchInterests() {
+        const uid = document.getElementById('interestUid').value.trim();
+        const category = document.getElementById('interestCategory').value;
+        const params = new URLSearchParams();
+        if (uid) params.set('uid', uid);
+        if (category) params.set('category_code', category);
+        const query = params.toString();
+        const rows = await api('api/admin/system/interests' + (query ? '?' + query : ''));
+        document.getElementById('interestRows').innerHTML = rows.map(i => '<tr><td class="small">' + esc(i.uid) + '</td><td>' + esc(i.category_name || categoryName(i.category_code)) + '</td><td>' + esc(i.score) + '</td><td>' + esc(sourceLabel(i.update_source)) + '</td><td class="small">' + esc(when(i.updated_at)) + '</td></tr>').join('') || '<tr><td colspan="5" class="empty">暂无兴趣记录</td></tr>';
+    }
+    document.getElementById('searchInterestBtn').onclick = () => searchInterests().catch(e => alert(e.message));
+    document.getElementById('interestUid').addEventListener('keydown', e => { if (e.key === 'Enter') searchInterests().catch(err => alert(err.message)); });
+
+    function sourceLabel(source) {
+        const labels = { SYSTEM: '系统', MANUAL: '手动' };
+        return labels[source] || source;
+    }
+
+    async function loadSettlements() {
+        const rows = await api('api/admin/system/settlements');
+        document.getElementById('settlementRows').innerHTML = rows.map(s => '<tr><td>' + esc(s.member_name || s.media_member_id) + '</td><td class="small">' + esc(s.period_start) + '<br>至 ' + esc(s.period_end) + '</td><td>' + esc(s.impression_count) + '</td><td>' + esc(s.click_count) + '</td><td>¥' + money(s.gross_amount) + '</td><td>¥' + money(s.commission_amount) + '</td><td>¥' + money(s.net_amount) + '</td>' +
+            '<td><span class="badge ' + (s.status === 'CONFIRMED' ? 'badge-green' : 'badge-amber') + '">' + (s.status === 'CONFIRMED' ? '已确认' : '已生成') + '</span></td>' +
+            '<td>' + (s.status === 'CONFIRMED' ? '-' : '<button class="btn btn-secondary btn-small" onclick="confirmSettlement(\'' + esc(s.statement_id) + '\')">确认结算</button>') + '</td></tr>').join('') || '<tr><td colspan="9" class="empty">暂无结算单</td></tr>';
+    }
+    async function confirmSettlement(id) {
+        try { await api('api/admin/system/settlements/' + encodeURIComponent(id) + '/confirm', { method: 'POST' }); await loadSettlements(); } catch (error) { alert(error.message); }
+    }
+    document.getElementById('generateBtn').onclick = async () => {
+        const msg = document.getElementById('financeMsg');
+        try {
+            const data = await api('api/admin/system/settlements/generate', { method: 'POST', body: { date: document.getElementById('settleDate').value } });
+            showMsg(msg, '已为 ' + data.date + ' 生成/关联 ' + data.generated.length + ' 张结算单', true);
+            await Promise.all([loadSettlements(), refreshStats()]);
+        } catch (error) { showMsg(msg, error.message); }
+    };
+    document.getElementById('refreshSettlementBtn').onclick = () => loadSettlements().catch(error => alert(error.message));
+
+    async function searchUserPath() {
+        const phone = document.getElementById('pathPhone').value.trim();
+        const msg = document.getElementById('pathMsg');
+        msg.textContent = '';
+        if (!/^\d{6}$/.test(phone)) {
+            showMsg(msg, '请输入 6 位手机号');
+            return;
+        }
+        try {
+            const data = await api('api/admin/system/user-path?phone=' + encodeURIComponent(phone));
+            document.getElementById('pathResult').classList.remove('hidden');
+            document.getElementById('pathRequests').textContent = data.ad.requests;
+            document.getElementById('pathImpressions').textContent = data.ad.impressions;
+            document.getElementById('pathClicks').textContent = data.ad.clicks;
+            document.getElementById('pathSpend').textContent = '¥' + money(data.ad.spend);
+            document.getElementById('pathInterestRows').innerHTML = (data.interests || []).map(i =>
+                '<tr><td>' + esc(i.category_name || categoryName(i.category_code)) + '</td><td>' + esc(i.score) + '</td><td class="small">' + esc(when(i.updated_at)) + '</td></tr>'
+            ).join('') || '<tr><td colspan="3" class="empty">暂无兴趣记录</td></tr>';
+            document.getElementById('pathBehaviorRows').innerHTML = (data.behavior_counts || []).map(b =>
+                '<tr><td>' + esc(behaviorLabel(b.event_type)) + '</td><td>' + esc(b.event_count) + '</td></tr>'
+            ).join('') || '<tr><td colspan="2" class="empty">暂无行为数据</td></tr>';
+            document.getElementById('pathTimeline').innerHTML = (data.timeline || []).map(item =>
+                '<div class="timeline-item"><div class="head"><span class="badge ' + (item.platform_type === 'ECOMMERCE' ? 'badge-blue' : 'badge-amber') + '">' + esc(item.platform) + '</span>' +
+                '<b>' + esc(item.label) + '</b></div>' + (item.detail ? '<div class="detail">' + esc(item.detail) + '</div>' : '') +
+                '<div class="time">' + esc(item.time) + '</div></div>'
+            ).join('') || '<div class="empty">暂无活动记录</div>';
+        } catch (error) { showMsg(msg, error.message); }
+    }
+    document.getElementById('searchPathBtn').onclick = searchUserPath;
+    document.getElementById('pathPhone').addEventListener('keydown', e => { if (e.key === 'Enter') searchUserPath(); });
+
+    function behaviorLabel(type) {
+        const labels = { VIEW_PRODUCT: '浏览商品', CLICK_PRODUCT: '点击商品', SEARCH: '搜索商品', ADD_CART: '加入购物车', PLACE_ORDER: '提交订单' };
+        return labels[type] || type;
+    }
+
+    async function loadDiagnosis() {
+        const data = await api('api/admin/system/ad-diagnosis');
+        document.getElementById('diagnosisAlerts').innerHTML = (data.alerts || []).map(text => '<li>' + esc(text) + '</li>').join('') || '<li class="muted">暂无预警</li>';
+        document.getElementById('diagnosisRecommendations').innerHTML = (data.recommendations || []).map(text => '<li>' + esc(text) + '</li>').join('') || '<li class="muted">暂无建议</li>';
+        document.getElementById('diagnosisCategories').innerHTML = (data.categories || []).map(c =>
+            '<tr><td>' + esc(c.category_name) + '</td><td>' + esc(c.demand) + '</td><td>' + esc(c.active_ads) + '</td><td>¥' + money(c.spend) + '</td></tr>'
+        ).join('') || '<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+        document.getElementById('diagnosisMedia').innerHTML = (data.media || []).map(m =>
+            '<tr><td>' + esc(m.member_name) + '</td><td>' + esc(m.requests) + '</td><td>' + esc(m.impressions) + '</td><td>' + esc(m.clicks) + '</td><td>' + esc(m.ctr) + '%</td><td>¥' + money(m.gross) + '</td><td>¥' + money(m.income) + '</td></tr>'
+        ).join('') || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+        document.getElementById('diagnosisTopAds').innerHTML = (data.top_ads || []).map(a =>
+            '<tr><td><b>' + esc(a.title) + '</b><div class="small muted">' + esc(a.ad_name) + '</div></td><td>' + esc(a.member_name || '-') + '</td><td>' + esc(a.category_name || categoryName(a.target_category_code)) + '</td>' +
+            '<td>¥' + money(a.spend) + '</td><td>¥' + money(a.budget_total) + '</td><td><span class="badge">' + esc(AD_STATUS[a.effective_status] || AD_STATUS[a.audit_status] || a.audit_status) + '</span></td></tr>'
+        ).join('') || '<tr><td colspan="6" class="empty">暂无数据</td></tr>';
+    }
+    document.getElementById('refreshDiagnosisBtn').onclick = () => loadDiagnosis().catch(error => alert(error.message));
+
+    init().catch(error => { alert(error.message); });
+</script>
+</body>
+</html>

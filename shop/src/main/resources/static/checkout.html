@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>确认订单 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">购物中心</a>
+            <a href="cart.html">购物车<span id="cartCount"></span></a>
+            <a href="orders.html">我的订单</a>
+        </nav>
+        <div class="userbox" id="userbox"></div>
+    </div>
+</div>
+<div class="page">
+    <div id="content">
+        <div class="panel empty">加载中...</div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const fromCart = params.get('from') === 'cart';
+    const productId = params.get('product_id');
+    const productQuantity = Number(params.get('quantity')) || 1;
+    let items = [];
+    let addresses = [];
+    let selectedAddressId = '';
+    let loading = true;
+
+    async function init() {
+        const me = await requireUser();
+        initUserHeader(me);
+        if (fromCart) {
+            await loadCartItems();
+        } else if (productId) {
+            await loadProductItems();
+        } else {
+            throw new Error('缺少要购买的商品');
+        }
+        addresses = await api('api/addresses');
+        if (addresses.length) selectedAddressId = addresses[0].address_id;
+        loading = false;
+        render();
+        refreshCartCount();
+    }
+
+    async function loadProductItems() {
+        const product = await api('api/products/' + encodeURIComponent(productId));
+        items = [{
+            product_id: product.product_id,
+            name: product.name,
+            price: product.price,
+            quantity: productQuantity,
+            subtotal: Number(product.price) * productQuantity
+        }];
+    }
+
+    async function loadCartItems() {
+        let ids = [];
+        try {
+            ids = JSON.parse(sessionStorage.getItem('shopCheckoutIds') || '[]');
+        } catch (error) {
+            ids = [];
+        }
+        if (!Array.isArray(ids) || !ids.length) {
+            throw new Error('还没有选择要购买的商品，请返回购物车勾选');
+        }
+        const cart = await api('api/cart');
+        const idSet = new Set(ids);
+        items = cart.filter(item => idSet.has(item.product_id) && item.status === 'ON_SALE').map(item => ({
+            product_id: item.product_id,
+            name: item.name,
+            price: item.price,
+            quantity: Number(item.quantity),
+            subtotal: Number(item.subtotal)
+        }));
+        if (!items.length) {
+            throw new Error('选中的商品已下架或已从购物车移除，请返回购物车重新选择');
+        }
+    }
+
+    function total() {
+        return items.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
+    }
+
+    function render() {
+        const addressHtml = addresses.length
+            ? '<div class="address-list">' + addresses.map(address =>
+                '<label class="address-option' + (address.address_id === selectedAddressId ? ' selected' : '') + '">' +
+                '<input type="radio" name="address" value="' + esc(address.address_id) + '"' +
+                (address.address_id === selectedAddressId ? ' checked' : '') +
+                ' onchange="selectAddress(\'' + esc(address.address_id) + '\')">' +
+                '<div><div class="addr-head">' + esc(address.receiver_name) + '　' + esc(address.receiver_phone) + '</div>' +
+                '<div class="addr-detail">' + esc(address.receiver_address) + '</div></div>' +
+                '</label>').join('') + '</div>' +
+                '<div class="small muted" style="margin-top:10px"><a href="addresses.html" style="color:#1d4ed8">管理收货信息</a></div>'
+            : '<div class="notice">还没有收货信息，请先创建。</div>' +
+                '<div class="order-actions"><a class="btn btn-primary" href="addresses.html">前往收货信息</a></div>';
+
+        document.getElementById('content').innerHTML =
+            '<div class="panel">' +
+            '<h2 class="panel-title">商品清单</h2>' +
+            '<div class="table-wrap"><table><thead><tr><th>商品</th><th>单价</th><th>数量</th><th>小计</th></tr></thead><tbody>' +
+            items.map(item => '<tr><td><b>' + esc(item.name) + '</b></td>' +
+                '<td>¥' + money(item.price) + '</td>' +
+                '<td>' + esc(item.quantity) + '</td>' +
+                '<td>¥' + money(Number(item.price) * Number(item.quantity)) + '</td></tr>').join('') +
+            '</tbody></table></div>' +
+            '<div class="total-line">总价：<span class="amount">¥' + money(total()) + '</span></div>' +
+            '</div>' +
+            '<div class="panel">' +
+            '<h2 class="panel-title">收货信息</h2>' +
+            addressHtml +
+            '</div>' +
+            '<div class="panel">' +
+            '<div class="order-actions" style="margin-top:0">' +
+            '<button class="btn btn-primary" id="confirmBtn" type="button"' + (addresses.length ? '' : ' disabled') + '>确认购买</button>' +
+            '<button class="btn btn-secondary" id="cancelBtn" type="button">取消</button>' +
+            '<a class="btn btn-secondary" href="index.html">返回主界面</a>' +
+            '</div>' +
+            '<div id="msg" class="msg"></div>' +
+            '</div>';
+        document.getElementById('confirmBtn').onclick = confirmPurchase;
+        document.getElementById('cancelBtn').onclick = cancelCheckout;
+    }
+
+    function selectAddress(addressId) {
+        selectedAddressId = addressId;
+        document.querySelectorAll('.address-option').forEach(label => {
+            const radio = label.querySelector('input[type=radio]');
+            label.classList.toggle('selected', radio.value === addressId);
+        });
+    }
+
+    function cancelCheckout() {
+        if (fromCart) {
+            location.href = 'cart.html';
+        } else if (productId) {
+            location.href = 'product.html?id=' + encodeURIComponent(productId);
+        } else {
+            location.href = 'index.html';
+        }
+    }
+
+    async function confirmPurchase() {
+        const msg = document.getElementById('msg');
+        if (!addresses.length) {
+            showMsg(msg, '请先创建并选择收货信息');
+            return;
+        }
+        if (!selectedAddressId) {
+            showMsg(msg, '请选择收货信息');
+            return;
+        }
+        const btn = document.getElementById('confirmBtn');
+        btn.disabled = true;
+        try {
+            const order = await api('api/orders', {
+                method: 'POST',
+                body: {
+                    items: items.map(item => ({ product_id: item.product_id, quantity: Number(item.quantity) })),
+                    address_id: selectedAddressId
+                }
+            });
+            sessionStorage.removeItem('shopCheckoutIds');
+            location.replace('order.html?id=' + encodeURIComponent(order.order_id));
+        } catch (error) {
+            showMsg(msg, error.message);
+            btn.disabled = false;
+        }
+    }
+
+    init().catch(error => {
+        document.getElementById('content').innerHTML =
+            '<div class="panel"><div class="empty">' + esc(error.message) + '</div>' +
+            '<div class="order-actions" style="justify-content:center">' +
+            '<a class="btn btn-secondary" href="cart.html">返回购物车</a>' +
+            '<a class="btn btn-secondary" href="index.html">返回主界面</a>' +
+            '</div></div>';
+    });
+</script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频详情 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="index.html">微风<span>视频</span></a>
+        <div class="header-links">
+            <a class="header-link" href="index.html">首页</a>
+        </div>
+        <form class="search-box" id="searchForm">
+            <input id="keyword" type="search" placeholder="搜索视频" autocomplete="off">
+            <button type="submit">搜索</button>
+        </form>
+        <div class="user-box">
+            <div class="user-menu">
+                <button class="user-btn" id="userMenuBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span id="userName"></span><span class="caret">▾</span>
+                </button>
+                <div class="user-dropdown hidden" id="userDropdown">
+                    <a href="history.html">历史记录</a>
+                    <a href="favorites.html">收藏夹</a>
+                </div>
+            </div>
+            <button class="link-btn" type="button" onclick="logout()">退出登录</button>
+        </div>
+    </div>
+</header>
+
+<div class="detail-layout">
+    <main class="detail-main">
+        <div class="player-wrap" id="playerWrap">
+            <video id="videoPlayer" class="video-player" controls preload="metadata" playsinline></video>
+            <div id="preroll" class="preroll hidden"></div>
+        </div>
+        <div id="videoInfo"></div>
+
+        <section class="comment-section" id="commentSection">
+            <h2>评论 <small id="commentCount"></small></h2>
+            <form class="comment-form" id="commentForm">
+                <textarea id="commentInput" maxlength="500" placeholder="说点什么..."></textarea>
+                <button class="btn btn-primary" id="commentSubmit" type="submit">发表评论</button>
+            </form>
+            <div id="commentMsg" class="msg"></div>
+            <div class="comment-list" id="commentList"></div>
+        </section>
+    </main>
+
+    <aside class="detail-side">
+        <h2 class="side-title">相关推荐</h2>
+        <div class="related-list" id="relatedList"></div>
+    </aside>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const videoId = params.get('id');
+    let currentVideo = null;
+
+    function playVideo() {
+        const player = document.getElementById('videoPlayer');
+        const promise = player.play();
+        if (promise && promise.catch) {
+            promise.catch(() => {});
+        }
+    }
+
+    function renderInfo(v) {
+        document.getElementById('videoInfo').innerHTML =
+            '<div class="video-head">' +
+            '<h1 class="video-title">' + esc(v.title) + '</h1>' +
+            '<div class="video-meta">' +
+            '<span class="category-tag">' + esc(categoryName(v.content_category)) + '</span>' +
+            '<span>' + esc(when(v.published_at)) + '</span>' +
+            '<span id="favCount">' + esc(v.favorite_count || 0) + ' 人收藏</span>' +
+            '</div>' +
+            '<p class="video-summary">' + esc(v.summary || '') + '</p>' +
+            (v.content ? '<div class="video-content">' + esc(v.content) + '</div>' : '') +
+            '<div class="detail-actions">' +
+            '<button class="btn ' + (v.favorited ? 'btn-primary' : 'btn-secondary') + '" id="favBtn" type="button">' + (v.favorited ? '已收藏' : '收藏') + '</button>' +
+            '<span class="muted small" id="favHint"></span>' +
+            '</div>' +
+            '</div>';
+        document.getElementById('favBtn').addEventListener('click', toggleFavorite);
+    }
+
+    async function toggleFavorite() {
+        const button = document.getElementById('favBtn');
+        const hint = document.getElementById('favHint');
+        button.disabled = true;
+        try {
+            const data = await api('api/videos/' + encodeURIComponent(videoId) + '/favorite', { method: 'POST' });
+            currentVideo.favorited = data.favorited;
+            currentVideo.favorite_count = data.favorite_count;
+            button.textContent = data.favorited ? '已收藏' : '收藏';
+            button.classList.toggle('btn-primary', data.favorited);
+            button.classList.toggle('btn-secondary', !data.favorited);
+            document.getElementById('favCount').textContent = data.favorite_count + ' 人收藏';
+            showMsg(hint, data.favorited ? '已加入收藏夹' : '已取消收藏', true);
+        } catch (error) {
+            showMsg(hint, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function loadPreroll(v) {
+        const overlay = document.getElementById('preroll');
+        const data = await requestAd('slot_video_preroll', adContext(v.content_category));
+        if (!data || !data.ad) {
+            playVideo();
+            return;
+        }
+        const ad = data.ad;
+        trackImpression(ad);
+        overlay.innerHTML =
+            '<div class="preroll-inner">' +
+            '<span class="preroll-label">广告</span>' +
+            '<a href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '" target="_blank" rel="noopener">' +
+            (ad.image_url ? '<img src="' + esc(ad.image_url) + '" alt="" onerror="this.style.display=\'none\'">' : '') +
+            '<h3>' + esc(ad.title || '广告') + '</h3>' +
+            '</a>' +
+            '<p>' + esc(ad.description || '') + '</p>' +
+            '<a class="preroll-ad-link" href="api/ad/click?requestId=' + encodeURIComponent(ad.request_id) + '" target="_blank" rel="noopener">查看详情</a>' +
+            '<div class="preroll-count">广告播放中，<span id="prerollLeft">5</span> 秒后开始播放视频</div>' +
+            '</div>';
+        overlay.classList.remove('hidden');
+        let left = 5;
+        const timer = setInterval(() => {
+            left -= 1;
+            const leftEl = document.getElementById('prerollLeft');
+            if (leftEl) {
+                leftEl.textContent = String(Math.max(left, 0));
+            }
+            if (left <= 0) {
+                clearInterval(timer);
+                overlay.classList.add('hidden');
+                overlay.innerHTML = '';
+                playVideo();
+            }
+        }, 1000);
+    }
+
+    async function loadRelated(v) {
+        const [related, adData] = await Promise.all([
+            api('api/videos/' + encodeURIComponent(videoId) + '/related'),
+            requestAd('slot_video_related', adContext(v.content_category))
+        ]);
+        const ad = adData && adData.ad ? adData.ad : null;
+        const tiles = [];
+        related.forEach((item, index) => {
+            if (ad && index === 2) {
+                tiles.push(adCard(ad));
+            }
+            tiles.push(videoCard(item));
+        });
+        if (ad && related.length <= 2) {
+            tiles.push(adCard(ad));
+        }
+        document.getElementById('relatedList').innerHTML = tiles.join('') || '<div class="empty-inline">暂无相关推荐</div>';
+        if (ad) {
+            trackImpression(ad);
+        }
+    }
+
+    async function loadComments() {
+        const list = await api('api/videos/' + encodeURIComponent(videoId) + '/comments');
+        document.getElementById('commentCount').textContent = list.length ? '(' + list.length + ')' : '';
+        document.getElementById('commentList').innerHTML = list.length
+            ? list.map(c => '<div class="comment-item">' +
+                '<div class="comment-head"><b>' + esc(c.nickname || c.uid) + '</b><span>' + esc(when(c.created_at)) + '</span></div>' +
+                '<div class="comment-body">' + esc(c.content) + '</div></div>').join('')
+            : '<div class="empty-inline">还没有评论，来聊聊吧。</div>';
+    }
+
+    document.getElementById('commentForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const input = document.getElementById('commentInput');
+        const button = document.getElementById('commentSubmit');
+        const msg = document.getElementById('commentMsg');
+        const content = input.value.trim();
+        if (!content) {
+            showMsg(msg, '请输入评论内容');
+            return;
+        }
+        button.disabled = true;
+        showMsg(msg, '');
+        try {
+            await api('api/videos/' + encodeURIComponent(videoId) + '/comments', { method: 'POST', body: { content } });
+            input.value = '';
+            showMsg(msg, '评论已发布', true);
+            await loadComments();
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    document.getElementById('searchForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const keyword = document.getElementById('keyword').value.trim();
+        location.href = 'index.html' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : '');
+    });
+
+    async function init() {
+        const me = await requireUser();
+        bindUserHeader(me);
+        if (!videoId) {
+            throw new Error('缺少视频编号');
+        }
+        const v = await api('api/videos/' + encodeURIComponent(videoId));
+        currentVideo = v;
+        document.title = v.title + ' · 微风视频';
+        const player = document.getElementById('videoPlayer');
+        player.src = v.video_url;
+        if (v.cover_url) {
+            player.poster = v.cover_url;
+        }
+        renderInfo(v);
+        loadComments().catch(() => {});
+        loadRelated(v).catch(error => {
+            document.getElementById('relatedList').innerHTML = '<div class="empty-inline">' + esc(error.message) + '</div>';
+        });
+        loadPreroll(v).catch(() => playVideo());
+    }
+
+    init().catch(error => {
+        document.getElementById('videoInfo').innerHTML = '<div class="panel empty">' + esc(error.message) + '</div>';
+    });
+</script>
+</body>
+</html>

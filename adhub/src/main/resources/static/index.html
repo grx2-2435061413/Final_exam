@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>择点广告</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="login-page">
+<div class="login-card">
+    <div class="center" style="margin-bottom:18px">
+        <div style="width:48px;height:48px;border-radius:14px;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800;margin:0 auto 10px">择</div>
+        <h1>择点广告</h1>
+    </div>
+    <div class="login-tabs" id="loginTabs">
+        <button type="button" data-role="PLATFORM_ADMIN" data-tab="admin">管理员登录</button>
+        <button type="button" data-role="ADVERTISER" data-tab="advertiser">投放商登录</button>
+        <button type="button" data-role="PUBLISHER" data-tab="publisher">广告位提供者登录</button>
+    </div>
+    <form id="form">
+        <div class="field"><label for="username">账号</label><input id="username" autocomplete="username" placeholder="请输入账号" required></div>
+        <div class="field"><label for="password">密码</label><input id="password" type="password" autocomplete="current-password" placeholder="请输入密码" required></div>
+        <label class="checkbox-line"><input id="remember" type="checkbox" checked>保持登录</label>
+        <button class="btn btn-primary btn-block" id="submitBtn" type="submit">登录</button>
+        <div id="msg" class="msg"></div>
+    </form>
+    <div class="demo-block">
+        <div class="label" id="demoLabel">演示账号</div>
+        <div class="demo-buttons" id="demoButtons"></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    const ROLE_TABS = {
+        admin: 'PLATFORM_ADMIN',
+        advertiser: 'ADVERTISER',
+        publisher: 'PUBLISHER'
+    };
+    const DEMO_ACCOUNTS = {
+        admin: [{ account: 'admin', label: '管理员一键登录' }],
+        advertiser: [{ account: 'advertiser', label: '投放商一键登录' }],
+        publisher: [
+            { account: 'news_pub', label: '资讯广告位一键登录' },
+            { account: 'video_pub', label: '视频广告位一键登录' }
+        ]
+    };
+    const ACCOUNT_TABS = {
+        admin: 'admin',
+        advertiser: 'advertiser',
+        news_pub: 'publisher',
+        video_pub: 'publisher'
+    };
+    let activeTab = 'admin';
+
+    function selectTab(tab) {
+        if (!DEMO_ACCOUNTS[tab]) tab = 'admin';
+        activeTab = tab;
+        document.querySelectorAll('#loginTabs button').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+        const accounts = DEMO_ACCOUNTS[tab];
+        document.getElementById('demoLabel').textContent = '演示账号';
+        document.getElementById('demoButtons').innerHTML = accounts.map(item =>
+            '<button type="button" class="btn btn-secondary btn-small" data-account="' + esc(item.account) + '">' + esc(item.label) + '</button>'
+        ).join('');
+        document.querySelectorAll('#demoButtons button').forEach(btn => {
+            btn.onclick = () => demoLogin(btn.dataset.account);
+        });
+        document.getElementById('msg').textContent = '';
+    }
+
+    async function login(account, password, role) {
+        const btn = document.getElementById('submitBtn');
+        btn.disabled = true;
+        try {
+            const data = await api('api/admin/login', {
+                method: 'POST',
+                body: {
+                    username: account,
+                    password: password,
+                    role: role,
+                    remember: document.getElementById('remember').checked
+                }
+            });
+            location.replace(data.home || roleHome(data.role));
+        } catch (error) {
+            showMsg(document.getElementById('msg'), error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function demoLogin(account) {
+        const role = ROLE_TABS[activeTab];
+        const btn = document.querySelector('#demoButtons button[data-account="' + account + '"]');
+        if (btn) btn.disabled = true;
+        try {
+            const data = await api('api/admin/login', {
+                method: 'POST',
+                body: { username: account, password: '123456', role: role, remember: true }
+            });
+            location.replace(data.home || roleHome(data.role));
+        } catch (error) {
+            showMsg(document.getElementById('msg'), error.message);
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    document.querySelectorAll('#loginTabs button').forEach(btn => {
+        btn.onclick = () => selectTab(btn.dataset.tab);
+    });
+    document.getElementById('form').addEventListener('submit', e => {
+        e.preventDefault();
+        login(document.getElementById('username').value.trim(), document.getElementById('password').value, ROLE_TABS[activeTab]);
+    });
+
+    const params = new URLSearchParams(location.search);
+    const accountHint = params.get('account');
+    const roleHint = (params.get('role') || '').toLowerCase();
+    let initialTab = DEMO_ACCOUNTS[roleHint] ? roleHint : 'admin';
+    if (accountHint) {
+        document.getElementById('username').value = accountHint;
+        if (ACCOUNT_TABS[accountHint]) initialTab = ACCOUNT_TABS[accountHint];
+    }
+    selectTab(initialTab);
+</script>
+</body>
+</html>

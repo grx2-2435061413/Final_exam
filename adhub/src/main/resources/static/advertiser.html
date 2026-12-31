@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>择点广告 · 广告投放</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="side-brand">择点广告<small>广告投放</small></div>
+        <nav class="side-nav" id="sideNav">
+            <button type="button" data-tab="data" class="active">数据详情</button>
+            <button type="button" data-tab="create">广告创建</button>
+            <button type="button" data-tab="ads">我的广告</button>
+            <button type="button" data-tab="drafts">草稿箱</button>
+        </nav>
+    </aside>
+    <div class="main">
+        <div class="main-top">
+            <h1 id="pageTitle">数据详情</h1>
+            <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出登录</a></div>
+        </div>
+        <div class="main-body">
+            <div id="tab-data">
+                <div class="panel">
+                    <div class="panel-head"><h2>用户数据</h2></div>
+                    <div class="stats">
+                        <div class="stat"><div class="label">今日浏览</div><div class="value" id="uTodayViews">-</div></div>
+                        <div class="stat"><div class="label">今日点击</div><div class="value" id="uTodayClicks">-</div></div>
+                        <div class="stat"><div class="label">今日搜索</div><div class="value" id="uTodaySearches">-</div></div>
+                        <div class="stat"><div class="label">累计浏览</div><div class="value" id="uTotalViews">-</div></div>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>日期</th><th>浏览</th><th>点击</th><th>搜索</th></tr></thead><tbody id="userTrendRows"></tbody></table></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head"><h2>广告投放数据</h2></div>
+                    <div class="stats">
+                        <div class="stat"><div class="label">广告总数</div><div class="value" id="sAds">-</div></div>
+                        <div class="stat"><div class="label">待审核</div><div class="value" id="sPending">-</div></div>
+                        <div class="stat"><div class="label">投放中</div><div class="value" id="sServing">-</div></div>
+                        <div class="stat"><div class="label">有效曝光 / 点击</div><div class="value" id="sEvents" style="font-size:17px">-</div></div>
+                        <div class="stat"><div class="label">累计消费</div><div class="value" id="sSpend" style="font-size:18px">-</div></div>
+                        <div class="stat"><div class="label">今日消费</div><div class="value" id="sSpendToday" style="font-size:18px">-</div></div>
+                        <div class="stat"><div class="label">总预算</div><div class="value" id="sBudget" style="font-size:18px">-</div></div>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>日期</th><th>曝光</th><th>点击</th><th>广告消费</th></tr></thead><tbody id="adTrendRows"></tbody></table></div>
+                </div>
+            </div>
+
+            <div class="panel hidden" id="tab-create">
+                <div class="panel-head"><h2>广告创建</h2></div>
+                <div class="field">
+                    <label for="productKeyword">商品搜索</label>
+                    <div class="toolbar" style="margin-bottom:0">
+                        <input id="productKeyword" placeholder="输入商品名称搜索" style="flex:1;min-width:240px" autocomplete="off">
+                        <button class="btn btn-secondary" id="searchProductBtn" type="button">搜索</button>
+                    </div>
+                    <div id="productResults" class="search-results"></div>
+                </div>
+                <div class="toolbar">
+                    <input id="adName" placeholder="广告名称" style="flex:1;min-width:180px">
+                    <input id="title" placeholder="广告标题" style="flex:1;min-width:180px">
+                </div>
+                <div class="field"><label>广告描述</label><textarea id="description"></textarea></div>
+                <div class="toolbar">
+                    <input id="landingUrl" placeholder="商品落地页地址" style="flex:1;min-width:260px">
+                    <input id="imageUrl" placeholder="图片地址（选填）" style="flex:1;min-width:220px">
+                </div>
+                <div class="toolbar">
+                    <select id="category"></select>
+                    <select id="billingMode"><option value="CPC">CPC 按点击</option><option value="CPM">CPM 千次曝光</option></select>
+                    <input id="bid" type="number" min="0" step="0.01" placeholder="出价" style="width:100px">
+                    <input id="budgetTotal" type="number" min="0" step="0.01" placeholder="总预算" style="width:120px">
+                    <input id="budgetDaily" type="number" min="0" step="0.01" placeholder="日预算" style="width:120px">
+                </div>
+                <div class="toolbar">
+                    <label style="margin:0">开始</label><input id="startTime" type="datetime-local">
+                    <label style="margin:0">结束</label><input id="endTime" type="datetime-local">
+                </div>
+                <div class="toolbar">
+                    <button class="btn btn-secondary" id="saveBtn" type="button">保存草稿</button>
+                    <button class="btn btn-primary" id="submitBtn" type="button">提交审核</button>
+                    <button class="btn btn-secondary" id="cancelEditBtn" type="button">取消编辑</button>
+                    <span id="formMsg" class="msg" style="margin:0"></span>
+                </div>
+            </div>
+
+            <div class="panel hidden" id="tab-ads">
+                <div class="panel-head"><h2>我的广告</h2></div>
+                <div class="table-wrap"><table><thead><tr><th>广告</th><th>状态</th><th>定向 / 计费</th><th>预算</th><th>消费</th><th>投放时间</th><th>操作</th></tr></thead><tbody id="adRows"></tbody></table></div>
+            </div>
+
+            <div class="panel hidden" id="tab-drafts">
+                <div class="panel-head"><h2>草稿箱</h2></div>
+                <div class="table-wrap"><table><thead><tr><th>广告</th><th>状态</th><th>定向 / 计费</th><th>预算</th><th>消费</th><th>投放时间</th><th>操作</th></tr></thead><tbody id="draftRows"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    const TAB_TITLES = { data: '数据详情', create: '广告创建', ads: '我的广告', drafts: '草稿箱' };
+    const statusNames = { DRAFT: '草稿', PENDING: '待审核', REJECTED: '已驳回', APPROVED: '已通过', SERVING: '投放中', PAUSED: '已暂停', ENDED: '已结束', NOT_STARTED: '未开始', BUDGET_EXHAUSTED: '预算耗尽' };
+    const statusClass = { DRAFT: 'badge', PENDING: 'badge-amber', REJECTED: 'badge-red', APPROVED: 'badge-blue', SERVING: 'badge-green', PAUSED: 'badge-amber', ENDED: 'badge', NOT_STARTED: 'badge', BUDGET_EXHAUSTED: 'badge-red' };
+    let ads = [];
+    let editingId = null;
+    let config = null;
+    let productsLoaded = false;
+
+    async function init() {
+        const me = await requireAdmin();
+        if (me.role !== 'ADVERTISER') {
+            location.replace(roleHome(me.role));
+            return;
+        }
+        document.getElementById('adminName').textContent = me.name;
+        config = await api('api/admin/advertiser/config');
+        document.getElementById('category').innerHTML = config.categories.map(c => '<option value="' + esc(c.category_code) + '">' + esc(c.category_name) + '</option>').join('');
+        resetForm();
+        selectTab('data');
+    }
+
+    function selectTab(tab) {
+        document.querySelectorAll('#sideNav button').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+        document.getElementById('pageTitle').textContent = TAB_TITLES[tab] || '';
+        ['data', 'create', 'ads', 'drafts'].forEach(name => {
+            document.getElementById('tab-' + name).classList.toggle('hidden', name !== tab);
+        });
+        if (tab === 'data') {
+            loadData().catch(error => alert(error.message));
+        } else if (tab === 'ads' || tab === 'drafts') {
+            loadAds().catch(error => alert(error.message));
+        } else if (tab === 'create' && !productsLoaded) {
+            loadProducts('');
+        }
+    }
+    document.querySelectorAll('#sideNav button').forEach(btn => btn.onclick = () => selectTab(btn.dataset.tab));
+
+    async function loadData() {
+        const [stats, adTrend, userData] = await Promise.all([
+            api('api/admin/advertiser/stats'),
+            api('api/admin/advertiser/trend'),
+            api('api/admin/advertiser/user-data')
+        ]);
+        document.getElementById('sAds').textContent = stats.ad_total;
+        document.getElementById('sPending').textContent = stats.ad_pending;
+        document.getElementById('sServing').textContent = stats.ad_serving;
+        document.getElementById('sEvents').textContent = stats.impressions + ' / ' + stats.clicks;
+        document.getElementById('sSpend').textContent = '¥' + money(stats.spend);
+        document.getElementById('sSpendToday').textContent = '¥' + money(stats.spend_today);
+        document.getElementById('sBudget').textContent = '¥' + money(stats.total_budget);
+        document.getElementById('adTrendRows').innerHTML = (adTrend || []).map(r =>
+            '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.impressions) + '</td><td>' + esc(r.clicks) + '</td><td>¥' + money(r.spend) + '</td></tr>'
+        ).join('') || '<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+
+        const today = userData.today || {};
+        document.getElementById('uTodayViews').textContent = today.views || 0;
+        document.getElementById('uTodayClicks').textContent = today.clicks || 0;
+        document.getElementById('uTodaySearches').textContent = today.searches || 0;
+        document.getElementById('uTotalViews').textContent = userData.total_views || 0;
+        document.getElementById('userTrendRows').innerHTML = (userData.trend || []).map(r =>
+            '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.views) + '</td><td>' + esc(r.clicks) + '</td><td>' + esc(r.searches) + '</td></tr>'
+        ).join('') || '<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+    }
+
+    async function loadAds() {
+        ads = await api('api/admin/advertiser/ads');
+        renderAdRows();
+    }
+
+    function renderAdRows() {
+        const nonDrafts = ads.filter(a => a.audit_status !== 'DRAFT');
+        const drafts = ads.filter(a => a.audit_status === 'DRAFT');
+        document.getElementById('adRows').innerHTML = nonDrafts.map(a => adRow(a, false)).join('') || '<tr><td colspan="7" class="empty">暂无广告</td></tr>';
+        document.getElementById('draftRows').innerHTML = drafts.map(a => adRow(a, true)).join('') || '<tr><td colspan="7" class="empty">暂无草稿</td></tr>';
+    }
+
+    function adRow(a, draft) {
+        const action = draft ? draftButtons(a) : adButtons(a);
+        return '<tr>' +
+            '<td><b>' + esc(a.title) + '</b><div class="small muted">' + esc(a.ad_name) + (a.reject_reason ? '<div style="color:#b91c1c">驳回：' + esc(a.reject_reason) + '</div>' : '') + '</div></td>' +
+            '<td><span class="badge ' + (statusClass[a.effective_status] || '') + '">' + esc(statusNames[a.effective_status] || a.effective_status) + '</span></td>' +
+            '<td>' + esc(categoryName(a.target_category_code)) + '<div class="small muted">' + esc(a.billing_mode) + ' ¥' + money(a.bid) + '</div></td>' +
+            '<td>总 ¥' + money(a.budget_total) + '<div class="small muted">日 ¥' + money(a.budget_daily) + '</div></td>' +
+            '<td>¥' + money(a.spent_total) + '<div class="small muted">今日 ¥' + money(a.spent_today) + '</div></td>' +
+            '<td class="small">' + esc(when(a.start_time)) + '<br>至 ' + esc(when(a.end_time)) + '</td>' +
+            '<td class="nowrap">' + action + '</td></tr>';
+    }
+
+    function adButtons(a) {
+        let html = '';
+        if (a.audit_status === 'DRAFT' || a.audit_status === 'REJECTED') {
+            html += '<button class="btn btn-secondary btn-small" onclick="editAd(\'' + esc(a.ad_id) + '\')">编辑</button> ';
+            html += '<button class="btn btn-primary btn-small" onclick="submitAd(\'' + esc(a.ad_id) + '\')">提交审核</button> ';
+        }
+        if (a.audit_status === 'APPROVED') {
+            html += '<button class="btn btn-secondary btn-small" onclick="pauseAd(\'' + esc(a.ad_id) + '\',' + (Number(a.paused) === 1 ? 'false' : 'true') + ')">' + (Number(a.paused) === 1 ? '恢复投放' : '暂停投放') + '</button>';
+        }
+        return html;
+    }
+
+    function draftButtons(a) {
+        return '<button class="btn btn-secondary btn-small" onclick="editAd(\'' + esc(a.ad_id) + '\')">编辑</button> ' +
+            '<button class="btn btn-primary btn-small" onclick="submitAd(\'' + esc(a.ad_id) + '\')">提交审核</button> ' +
+            '<button class="btn btn-danger btn-small" onclick="deleteDraft(\'' + esc(a.ad_id) + '\')">取消</button>';
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function localInput(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+    function setDefaultTimes() {
+        const now = new Date(Date.now() + 5 * 60000);
+        const end = new Date(now.getTime() + 30 * 86400000);
+        document.getElementById('startTime').value = localInput(now);
+        document.getElementById('endTime').value = localInput(end);
+        document.getElementById('startTime').min = localInput(new Date());
+        document.getElementById('endTime').min = localInput(now);
+    }
+
+    function collect() {
+        return {
+            ad_name: document.getElementById('adName').value.trim(),
+            title: document.getElementById('title').value.trim(),
+            description: document.getElementById('description').value.trim(),
+            image_url: document.getElementById('imageUrl').value.trim(),
+            landing_url: document.getElementById('landingUrl').value.trim(),
+            target_category_code: document.getElementById('category').value,
+            billing_mode: document.getElementById('billingMode').value,
+            bid: Number(document.getElementById('bid').value),
+            budget_total: Number(document.getElementById('budgetTotal').value),
+            budget_daily: Number(document.getElementById('budgetDaily').value),
+            start_time: document.getElementById('startTime').value,
+            end_time: document.getElementById('endTime').value
+        };
+    }
+
+    async function save(submit) {
+        const msg = document.getElementById('formMsg');
+        msg.textContent = '';
+        const body = collect();
+        if (body.start_time && body.end_time && body.end_time <= body.start_time) {
+            showMsg(msg, '结束时间必须晚于开始时间');
+            return;
+        }
+        try {
+            if (editingId) {
+                await api('api/admin/advertiser/ads/' + encodeURIComponent(editingId), { method: 'PUT', body });
+                if (submit) await api('api/admin/advertiser/ads/' + encodeURIComponent(editingId) + '/submit', { method: 'POST' });
+            } else {
+                const saved = await api('api/admin/advertiser/ads' + (submit ? '?submit=true' : ''), { method: 'POST', body });
+                editingId = saved.ad_id;
+            }
+            showMsg(msg, submit ? '已提交审核' : '草稿已保存', true);
+            if (submit) {
+                resetForm();
+            }
+            await loadAds();
+            if (document.getElementById('tab-data').classList.contains('hidden')) {
+                loadData().catch(() => {});
+            }
+        } catch (error) { showMsg(msg, error.message); }
+    }
+    document.getElementById('saveBtn').onclick = () => save(false);
+    document.getElementById('submitBtn').onclick = () => save(true);
+    document.getElementById('cancelEditBtn').onclick = resetForm;
+
+    function resetForm() {
+        editingId = null;
+        ['adName', 'title', 'description', 'landingUrl', 'imageUrl', 'bid', 'budgetTotal', 'budgetDaily'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('imageUrl').value = config ? config.default_image_url : '';
+        document.getElementById('billingMode').value = 'CPC';
+        setDefaultTimes();
+        document.getElementById('formMsg').textContent = '';
+        document.getElementById('productResults').innerHTML = '';
+    }
+
+    function editAd(id) {
+        const a = ads.find(x => x.ad_id === id);
+        if (!a) return;
+        editingId = id;
+        document.getElementById('adName').value = a.ad_name;
+        document.getElementById('title').value = a.title;
+        document.getElementById('description').value = a.description || '';
+        document.getElementById('imageUrl').value = a.image_url || '';
+        document.getElementById('landingUrl').value = a.landing_url;
+        document.getElementById('category').value = a.target_category_code;
+        document.getElementById('billingMode').value = a.billing_mode;
+        document.getElementById('bid').value = a.bid;
+        document.getElementById('budgetTotal').value = a.budget_total;
+        document.getElementById('budgetDaily').value = a.budget_daily;
+        document.getElementById('startTime').value = String(a.start_time).replace(' ', 'T').slice(0, 16);
+        document.getElementById('endTime').value = String(a.end_time).replace(' ', 'T').slice(0, 16);
+        document.getElementById('formMsg').textContent = '编辑：' + a.title;
+        selectTab('create');
+    }
+
+    async function submitAd(id) {
+        try { await api('api/admin/advertiser/ads/' + encodeURIComponent(id) + '/submit', { method: 'POST' }); await loadAds(); } catch (error) { alert(error.message); }
+    }
+    async function pauseAd(id, paused) {
+        try { await api('api/admin/advertiser/ads/' + encodeURIComponent(id) + '/pause', { method: 'POST', body: { paused } }); await loadAds(); } catch (error) { alert(error.message); }
+    }
+    async function deleteDraft(id) {
+        if (!confirm('确定取消该草稿吗？')) return;
+        try {
+            await api('api/admin/advertiser/ads/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (editingId === id) resetForm();
+            await loadAds();
+        } catch (error) { alert(error.message); }
+    }
+
+    async function loadProducts(keyword) {
+        const box = document.getElementById('productResults');
+        try {
+            const list = await api('api/admin/advertiser/products?keyword=' + encodeURIComponent(keyword || ''));
+            productsLoaded = true;
+            box.innerHTML = (list || []).map(p =>
+                '<button type="button" data-id="' + esc(p.product_id) + '"><span><b>' + esc(p.name) + '</b><div class="small muted">' + esc(p.category_name || categoryName(p.category_code)) + '</div></span><span>¥' + money(p.price) + '</span></button>'
+            ).join('') || '<div class="empty small">未找到商品</div>';
+            box.querySelectorAll('button').forEach(btn => btn.onclick = () => selectProduct(list.find(p => String(p.product_id) === btn.dataset.id)));
+        } catch (error) {
+            box.innerHTML = '<div class="empty small">' + esc(error.message) + '</div>';
+        }
+    }
+
+    function selectProduct(product) {
+        if (!product) return;
+        document.getElementById('landingUrl').value = product.landing_url || '';
+        if (!document.getElementById('title').value.trim()) document.getElementById('title').value = product.name || '';
+        if (!document.getElementById('adName').value.trim()) document.getElementById('adName').value = product.name || '';
+        if (product.category_code) document.getElementById('category').value = product.category_code;
+        document.getElementById('productKeyword').value = product.name || '';
+        document.getElementById('productResults').innerHTML = '';
+        showMsg(document.getElementById('formMsg'), '已选择商品：' + product.name, true);
+    }
+
+    let productTimer = null;
+    document.getElementById('productKeyword').addEventListener('input', e => {
+        clearTimeout(productTimer);
+        const keyword = e.target.value.trim();
+        productTimer = setTimeout(() => loadProducts(keyword), 300);
+    });
+    document.getElementById('searchProductBtn').onclick = () => loadProducts(document.getElementById('productKeyword').value.trim());
+
+    init().catch(error => alert(error.message));
+</script>
+</body>
+</html>

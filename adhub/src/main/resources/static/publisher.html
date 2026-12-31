@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>择点广告 · 广告位</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="app-shell">
+    <aside class="sidebar">
+        <div class="side-brand">择点广告<small>广告位</small></div>
+        <nav class="side-nav" id="sideNav">
+            <button type="button" data-tab="data" class="active">广告位数据</button>
+            <button type="button" data-tab="settings">广告位设置</button>
+        </nav>
+    </aside>
+    <div class="main">
+        <div class="main-top">
+            <h1 id="pageTitle">广告位数据</h1>
+            <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出登录</a></div>
+        </div>
+        <div class="main-body">
+            <div id="tab-data">
+                <div class="stats" style="grid-template-columns:repeat(5,minmax(0,1fr))">
+                    <div class="stat"><div class="label">有效曝光</div><div class="value" id="sImp">-</div></div>
+                    <div class="stat"><div class="label">有效点击</div><div class="value" id="sClick">-</div></div>
+                    <div class="stat"><div class="label">广告消费</div><div class="value" id="sGross" style="font-size:18px">-</div></div>
+                    <div class="stat"><div class="label">媒体收入</div><div class="value" id="sIncome" style="font-size:18px">-</div></div>
+                    <div class="stat"><div class="label">平台服务费</div><div class="value" id="sCommission" style="font-size:18px">-</div></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head"><h2>近 7 天数据</h2></div>
+                    <div class="table-wrap"><table><thead><tr><th>日期</th><th>有效曝光</th><th>有效点击</th><th>广告消费</th><th>媒体收入</th></tr></thead><tbody id="trendRows"></tbody></table></div>
+                </div>
+                <div class="panel">
+                    <div class="panel-head"><h2>结算单</h2></div>
+                    <div class="table-wrap"><table><thead><tr><th>周期</th><th>有效曝光</th><th>有效点击</th><th>广告消费</th><th>平台服务费</th><th>媒体收入</th><th>状态</th></tr></thead><tbody id="settlementRows"></tbody></table></div>
+                </div>
+            </div>
+
+            <div class="panel hidden" id="tab-settings">
+                <div class="panel-head"><h2>广告位设置</h2></div>
+                <div class="slot-form" style="margin-bottom:14px">
+                    <div><label for="slotName">广告位名称</label><input id="slotName" placeholder="广告位名称" style="width:100%"></div>
+                    <div><label for="positionCode">页面位置</label><input id="positionCode" placeholder="页面位置" style="width:100%"></div>
+                    <div><label for="adFormat">广告形式</label><select id="adFormat" style="width:100%"><option value="IMAGE_TEXT">图文</option><option value="BANNER">横幅</option><option value="VIDEO">视频</option></select></div>
+                    <div><label for="slotWidth">宽度</label><input id="slotWidth" type="number" min="1" placeholder="宽" style="width:100%"></div>
+                    <div><label for="slotHeight">高度</label><input id="slotHeight" type="number" min="1" placeholder="高" style="width:100%"></div>
+                    <div><label for="slotStatus">状态</label><select id="slotStatus" style="width:100%"><option value="ENABLED">启用</option><option value="DISABLED">停用</option></select></div>
+                </div>
+                <div class="toolbar">
+                    <button class="btn btn-primary" id="saveSlotBtn" type="button">新增广告位</button>
+                    <button class="btn btn-secondary hidden" id="cancelSlotBtn" type="button">取消编辑</button>
+                    <span id="slotMsg" class="msg" style="margin:0"></span>
+                </div>
+                <div class="table-wrap"><table><thead><tr><th>广告位名称</th><th>页面位置</th><th>形式</th><th>尺寸</th><th>状态</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="slotRows"></tbody></table></div>
+            </div>
+        </div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let editingSlotId = null;
+    let slotsCache = [];
+
+    async function init() {
+        const me = await requireAdmin();
+        if (me.role !== 'PUBLISHER') {
+            location.replace(roleHome(me.role));
+            return;
+        }
+        document.getElementById('adminName').textContent = me.name;
+        selectTab('data');
+    }
+
+    function selectTab(tab) {
+        document.querySelectorAll('#sideNav button').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+        document.getElementById('pageTitle').textContent = tab === 'settings' ? '广告位设置' : '广告位数据';
+        ['data', 'settings'].forEach(name => document.getElementById('tab-' + name).classList.toggle('hidden', name !== tab));
+        if (tab === 'data') {
+            loadData().catch(error => alert(error.message));
+        } else {
+            loadSlots().catch(error => alert(error.message));
+        }
+    }
+    document.querySelectorAll('#sideNav button').forEach(btn => btn.onclick = () => selectTab(btn.dataset.tab));
+
+    async function loadData() {
+        const [stats, settlements] = await Promise.all([
+            api('api/admin/publisher/stats'),
+            api('api/admin/publisher/settlements')
+        ]);
+        document.getElementById('sImp').textContent = stats.impressions;
+        document.getElementById('sClick').textContent = stats.clicks;
+        document.getElementById('sGross').textContent = '¥' + money(stats.gross);
+        document.getElementById('sIncome').textContent = '¥' + money(stats.income);
+        document.getElementById('sCommission').textContent = '¥' + money(stats.commission);
+        document.getElementById('trendRows').innerHTML = (stats.trend || []).map(r =>
+            '<tr><td>' + esc(r.date) + '</td><td>' + esc(r.impressions) + '</td><td>' + esc(r.clicks) + '</td><td>¥' + money(r.gross) + '</td><td>¥' + money(r.income) + '</td></tr>'
+        ).join('') || '<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+        document.getElementById('settlementRows').innerHTML = settlements.map(s => '<tr><td class="small">' + esc(s.period_start) + ' 至 ' + esc(s.period_end) + '</td><td>' + esc(s.impression_count) + '</td><td>' + esc(s.click_count) + '</td><td>¥' + money(s.gross_amount) + '</td><td>¥' + money(s.commission_amount) + '</td><td><b>¥' + money(s.net_amount) + '</b></td><td><span class="badge ' + (s.status === 'CONFIRMED' ? 'badge-green' : 'badge-amber') + '">' + (s.status === 'CONFIRMED' ? '已确认' : '已生成') + '</span></td></tr>').join('') || '<tr><td colspan="7" class="empty">暂无结算单</td></tr>';
+    }
+
+    async function loadSlots() {
+        const slots = await api('api/admin/publisher/slots');
+        slotsCache = slots;
+        document.getElementById('slotRows').innerHTML = slots.map(s => '<tr>' +
+            '<td><b>' + esc(s.slot_name) + '</b></td><td class="small">' + esc(s.position_code || '-') + '</td><td>' + esc(s.ad_format === 'IMAGE_TEXT' ? '图文' : s.ad_format === 'BANNER' ? '横幅' : s.ad_format === 'VIDEO' ? '视频' : s.ad_format) + '</td>' +
+            '<td class="small">' + (s.width || '-') + ' × ' + (s.height || '-') + '</td>' +
+            '<td><span class="badge ' + (s.status === 'ENABLED' ? 'badge-green' : 'badge-red') + '">' + (s.status === 'ENABLED' ? '启用' : '停用') + '</span></td>' +
+            '<td class="small muted">' + esc(when(s.updated_at)) + '</td>' +
+            '<td class="nowrap"><button class="btn btn-secondary btn-small" onclick="editSlot(\'' + esc(s.slot_id) + '\')">编辑</button> ' +
+            '<button class="btn btn-secondary btn-small" onclick="toggleSlot(\'' + esc(s.slot_id) + '\',\'' + (s.status === 'ENABLED' ? 'DISABLED' : 'ENABLED') + '\')">' + (s.status === 'ENABLED' ? '停用' : '启用') + '</button> ' +
+            '<button class="btn btn-danger btn-small" onclick="deleteSlot(\'' + esc(s.slot_id) + '\')">删除</button></td></tr>').join('') || '<tr><td colspan="7" class="empty">暂无广告位</td></tr>';
+    }
+
+    function resetSlotForm() {
+        editingSlotId = null;
+        ['slotName', 'positionCode', 'slotWidth', 'slotHeight'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('adFormat').value = 'IMAGE_TEXT';
+        document.getElementById('slotStatus').value = 'ENABLED';
+        document.getElementById('saveSlotBtn').textContent = '新增广告位';
+        document.getElementById('cancelSlotBtn').classList.add('hidden');
+        document.getElementById('slotMsg').textContent = '';
+    }
+
+    function editSlot(id) {
+        const s = slotsCache.find(x => x.slot_id === id);
+        if (!s) return;
+        editingSlotId = id;
+        document.getElementById('slotName').value = s.slot_name;
+        document.getElementById('positionCode').value = s.position_code || '';
+        document.getElementById('adFormat').value = s.ad_format || 'IMAGE_TEXT';
+        document.getElementById('slotWidth').value = s.width || '';
+        document.getElementById('slotHeight').value = s.height || '';
+        document.getElementById('slotStatus').value = s.status || 'ENABLED';
+        document.getElementById('saveSlotBtn').textContent = '保存修改';
+        document.getElementById('cancelSlotBtn').classList.remove('hidden');
+        document.getElementById('slotMsg').textContent = '';
+    }
+
+    document.getElementById('saveSlotBtn').onclick = async () => {
+        const msg = document.getElementById('slotMsg');
+        const body = {
+            slot_name: document.getElementById('slotName').value.trim(),
+            position_code: document.getElementById('positionCode').value.trim(),
+            ad_format: document.getElementById('adFormat').value,
+            width: document.getElementById('slotWidth').value || null,
+            height: document.getElementById('slotHeight').value || null,
+            status: document.getElementById('slotStatus').value
+        };
+        try {
+            let text = '广告位已新增';
+            if (editingSlotId) {
+                await api('api/admin/publisher/slots/' + encodeURIComponent(editingSlotId), { method: 'PUT', body });
+                text = '广告位已更新';
+            } else {
+                await api('api/admin/publisher/slots', { method: 'POST', body });
+            }
+            resetSlotForm();
+            showMsg(document.getElementById('slotMsg'), text, true);
+            await loadSlots();
+        } catch (error) { showMsg(msg, error.message); }
+    };
+    document.getElementById('cancelSlotBtn').onclick = resetSlotForm;
+
+    async function toggleSlot(id, status) {
+        try { await api('api/admin/publisher/slots/' + encodeURIComponent(id) + '/status', { method: 'POST', body: { status } }); await loadSlots(); } catch (error) { alert(error.message); }
+    }
+    async function deleteSlot(id) {
+        if (!confirm('确定删除该广告位吗？')) return;
+        try { await api('api/admin/publisher/slots/' + encodeURIComponent(id), { method: 'DELETE' }); await loadSlots(); } catch (error) { alert(error.message); }
+    }
+
+    init().catch(error => alert(error.message));
+</script>
+</body>
+</html>

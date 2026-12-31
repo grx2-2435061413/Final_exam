@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Server port="18105" shutdown="SHUTDOWN">
+  <Service name="ShopService">
+    <Connector port="18081" protocol="HTTP/1.1" connectionTimeout="20000" URIEncoding="UTF-8" useBodyEncodingForURI="true" />
+    <Engine name="ShopEngine" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps-shop" unpackWARs="true" autoDeploy="true" />
+    </Engine>
+  </Service>
+  <Service name="AdHubService">
+    <Connector port="18082" protocol="HTTP/1.1" connectionTimeout="20000" URIEncoding="UTF-8" useBodyEncodingForURI="true" />
+    <Engine name="AdHubEngine" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps-ad" unpackWARs="true" autoDeploy="true" />
+    </Engine>
+  </Service>
+  <Service name="NewsService">
+    <Connector port="18083" protocol="HTTP/1.1" connectionTimeout="20000" URIEncoding="UTF-8" useBodyEncodingForURI="true" />
+    <Engine name="NewsEngine" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps-news" unpackWARs="true" autoDeploy="true" />
+    </Engine>
+  </Service>
+  <Service name="VideoService">
+    <Connector port="18084" protocol="HTTP/1.1" connectionTimeout="20000" URIEncoding="UTF-8" useBodyEncodingForURI="true" />
+    <Engine name="VideoEngine" defaultHost="localhost">
+      <Host name="localhost" appBase="webapps-video" unpackWARs="true" autoDeploy="true" />
+    </Engine>
+  </Service>
+</Server>

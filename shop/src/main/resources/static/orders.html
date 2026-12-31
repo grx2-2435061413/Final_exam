@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的订单 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">购物中心</a>
+            <a href="cart.html">购物车<span id="cartCount"></span></a>
+            <a class="active" href="orders.html">我的订单</a>
+        </nav>
+        <div class="userbox" id="userbox"></div>
+    </div>
+</div>
+<div class="page">
+    <div class="panel">
+        <h1 class="panel-title">我的订单</h1>
+        <div id="list" class="empty">加载中...</div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    async function init() {
+        const me = await requireUser();
+        initUserHeader(me);
+        const orders = await api('api/orders');
+        render(orders);
+    }
+
+    function render(orders) {
+        const box = document.getElementById('list');
+        if (!orders.length) {
+            box.className = 'empty';
+            box.innerHTML = '还没有订单。 <a href="index.html" style="color:#1d4ed8">去逛逛商品</a>';
+            return;
+        }
+        box.className = '';
+        box.innerHTML = '<div class="table-wrap"><table><thead><tr>' +
+            '<th>订单号</th><th>商品</th><th>数量</th><th>金额</th><th>状态</th><th>下单时间</th><th>操作</th></tr></thead><tbody>' +
+            orders.map(o => '<tr>' +
+                '<td class="small">' + esc(o.order_id) + '</td>' +
+                '<td>' + (o.items || []).map(i => '<div>' + esc(i.product_name_snapshot) + ' <span class="muted small">¥' + money(i.unit_price) + ' × ' + esc(i.quantity) + '</span></div>').join('') + '</td>' +
+                '<td>' + (o.items || []).reduce((sum, i) => sum + Number(i.quantity), 0) + '</td>' +
+                '<td>¥' + money(o.total_amount) + '</td>' +
+                '<td><span class="badge ' + orderStatusClass(o.status) + '">' + orderStatusName(o.status) + '</span></td>' +
+                '<td class="small muted">' + esc(when(o.created_at)) + '</td>' +
+                '<td><a class="btn btn-secondary btn-small" href="order.html?id=' + encodeURIComponent(o.order_id) + '">查看详情</a></td>' +
+                '</tr>').join('') + '</tbody></table></div>';
+    }
+
+    init().catch(error => {
+        const box = document.getElementById('list');
+        box.className = 'empty';
+        box.textContent = error.message;
+    });
+</script>
+</body>
+</html>

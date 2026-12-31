@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="auth-page">
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="auth-mark">闻</div>
+        <h1>今日资讯</h1>
+        <p>登录后阅读、收藏与评论</p>
+    </div>
+
+    <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" id="tabUser" type="button" data-role="user">用户</button>
+        <button class="auth-tab" id="tabAdmin" type="button" data-role="admin">新闻管家</button>
+    </div>
+
+    <form id="userForm" class="auth-panel active" novalidate>
+        <div class="field">
+            <label for="userPhone">手机号</label>
+            <input id="userPhone" type="tel" maxlength="6" inputmode="numeric" placeholder="请输入 6 位手机号" autocomplete="tel">
+        </div>
+        <div class="field">
+            <label for="userPassword">密码</label>
+            <input id="userPassword" type="password" maxlength="64" placeholder="请输入密码" autocomplete="current-password">
+        </div>
+        <div class="field">
+            <label for="userCode">验证码</label>
+            <div class="code-row">
+                <input id="userCode" type="text" maxlength="6" inputmode="numeric" placeholder="请输入 6 位验证码" autocomplete="one-time-code">
+                <button class="btn btn-secondary" id="codeBtn" type="button">获取验证码</button>
+            </div>
+        </div>
+        <div id="codeHint" class="code-hint hidden" aria-live="polite"></div>
+        <div class="auth-row">
+            <label class="check-label"><input id="remember" type="checkbox"> 保持登录</label>
+            <a href="forgot.html" style="color:var(--brand);font-weight:600">忘记密码？</a>
+        </div>
+        <button class="btn btn-primary btn-block" id="userSubmit" type="submit">登录</button>
+        <div id="userMsg" class="msg"></div>
+        <div class="auth-links">
+            <a href="register.html">还没有账号？立即注册</a>
+        </div>
+        <div class="auth-demo-actions">
+            <button class="btn btn-secondary btn-block" id="demoUserBtn" type="button">演示账号一键登录</button>
+        </div>
+    </form>
+
+    <form id="adminForm" class="auth-panel" novalidate>
+        <div class="field">
+            <label for="adminUsername">新闻管家账号</label>
+            <input id="adminUsername" type="text" maxlength="50" placeholder="请输入新闻管家账号" autocomplete="username">
+        </div>
+        <div class="field">
+            <label for="adminPassword">密码</label>
+            <input id="adminPassword" type="password" maxlength="64" placeholder="请输入密码" autocomplete="current-password">
+        </div>
+        <div class="auth-row">
+            <label class="check-label"><input id="adminRemember" type="checkbox"> 保持登录</label>
+        </div>
+        <button class="btn btn-primary btn-block" id="adminSubmit" type="submit">登录</button>
+        <div id="adminMsg" class="msg"></div>
+        <div class="auth-demo-actions">
+            <button class="btn btn-secondary btn-block" id="demoAdminBtn" type="button">演示账号一键登录</button>
+        </div>
+    </form>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const returnUrl = params.get('returnUrl');
+    const initialRole = params.get('role') === 'admin' ? 'admin' : 'user';
+    const userForm = document.getElementById('userForm');
+    const adminForm = document.getElementById('adminForm');
+    const userMsg = document.getElementById('userMsg');
+    const adminMsg = document.getElementById('adminMsg');
+    const codeBtn = document.getElementById('codeBtn');
+    const codeHint = document.getElementById('codeHint');
+    const userPhone = document.getElementById('userPhone');
+    let codeTimer = null;
+
+    function activateRole(role, syncUrl = true) {
+        const isAdmin = role === 'admin';
+        document.getElementById('tabUser').classList.toggle('active', !isAdmin);
+        document.getElementById('tabAdmin').classList.toggle('active', isAdmin);
+        userForm.classList.toggle('active', !isAdmin);
+        adminForm.classList.toggle('active', isAdmin);
+        if (syncUrl) {
+            const url = new URL(location.href);
+            if (isAdmin) url.searchParams.set('role', 'admin');
+            else url.searchParams.delete('role');
+            history.replaceState(null, '', url);
+        }
+        if (isAdmin) document.getElementById('adminUsername').focus();
+        else if (!userPhone.value) userPhone.focus();
+    }
+
+    document.getElementById('tabUser').onclick = () => activateRole('user');
+    document.getElementById('tabAdmin').onclick = () => activateRole('admin');
+
+    if (params.get('phone')) userPhone.value = params.get('phone');
+
+    codeBtn.onclick = async () => {
+        const phone = userPhone.value.trim();
+        if (!/^\d{6}$/.test(phone)) {
+            showMsg(userMsg, '请输入正确的 6 位手机号');
+            return;
+        }
+        codeBtn.disabled = true;
+        try {
+            const data = await api('api/auth/code', { method: 'POST', body: { phone } });
+            let left = Number(data.expires_in) || 60;
+            codeHint.classList.remove('hidden');
+            codeHint.innerHTML = '本次验证码：<b>' + esc(data.code) + '</b>，' + left + ' 秒内有效';
+            clearInterval(codeTimer);
+            codeBtn.textContent = left + 's 后重发';
+            codeTimer = setInterval(() => {
+                left--;
+                if (left <= 0) {
+                    clearInterval(codeTimer);
+                    codeBtn.disabled = false;
+                    codeBtn.textContent = '获取验证码';
+                    codeHint.classList.add('hidden');
+                } else {
+                    codeBtn.textContent = left + 's 后重发';
+                }
+            }, 1000);
+        } catch (error) {
+            codeBtn.disabled = false;
+            showMsg(userMsg, error.message);
+        }
+    };
+
+    userForm.onsubmit = async event => {
+        event.preventDefault();
+        showMsg(userMsg, '');
+        const phone = userPhone.value.trim();
+        const password = document.getElementById('userPassword').value;
+        const code = document.getElementById('userCode').value.trim();
+        if (!/^\d{6}$/.test(phone)) {
+            showMsg(userMsg, '请输入正确的 6 位手机号');
+            return;
+        }
+        if (!password) {
+            showMsg(userMsg, '请输入密码');
+            return;
+        }
+        if (!code) {
+            showMsg(userMsg, '请输入验证码');
+            return;
+        }
+        const button = document.getElementById('userSubmit');
+        button.disabled = true;
+        try {
+            await api('api/auth/login', {
+                method: 'POST',
+                body: { phone, password, code, remember: document.getElementById('remember').checked }
+            });
+            location.replace(safeReturnUrl(returnUrl, 'user'));
+        } catch (error) {
+            if (error.code === 'PHONE_NOT_FOUND') {
+                showMsg(userMsg, '该手机号还没有注册，正在前往注册…');
+                setTimeout(() => location.replace('register.html?phone=' + encodeURIComponent(phone)), 900);
+                return;
+            }
+            if (error.code === 'PASSWORD_LOCKED') {
+                showMsg(userMsg, error.message + '，正在前往找回密码…');
+                setTimeout(() => location.replace('forgot.html?phone=' + encodeURIComponent(phone) + '&locked=1'), 1100);
+                return;
+            }
+            if (error.code === 'INVALID_CODE') {
+                showMsg(userMsg, error.message);
+                return;
+            }
+            showMsg(userMsg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    document.getElementById('demoUserBtn').onclick = async () => {
+        const button = document.getElementById('demoUserBtn');
+        showMsg(userMsg, '');
+        button.disabled = true;
+        try {
+            const phone = '138000';
+            const codeData = await api('api/auth/code', { method: 'POST', body: { phone } });
+            await api('api/auth/login', {
+                method: 'POST',
+                body: { phone, password: '123456', code: codeData.code, remember: document.getElementById('remember').checked }
+            });
+            location.replace(safeReturnUrl(returnUrl, 'user'));
+        } catch (error) {
+            showMsg(userMsg, error.message);
+            button.disabled = false;
+        }
+    };
+
+    adminForm.onsubmit = async event => {
+        event.preventDefault();
+        showMsg(adminMsg, '');
+        const username = document.getElementById('adminUsername').value.trim();
+        const password = document.getElementById('adminPassword').value;
+        if (!username) {
+            showMsg(adminMsg, '请输入新闻管家账号');
+            return;
+        }
+        if (!password) {
+            showMsg(adminMsg, '请输入密码');
+            return;
+        }
+        const button = document.getElementById('adminSubmit');
+        button.disabled = true;
+        try {
+            await api('api/auth/admin-login', {
+                method: 'POST',
+                body: { username, password, remember: document.getElementById('adminRemember').checked }
+            });
+            location.replace(safeReturnUrl(returnUrl, 'admin'));
+        } catch (error) {
+            showMsg(adminMsg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    document.getElementById('demoAdminBtn').onclick = async () => {
+        const button = document.getElementById('demoAdminBtn');
+        showMsg(adminMsg, '');
+        button.disabled = true;
+        try {
+            await api('api/auth/admin-login', {
+                method: 'POST',
+                body: { username: 'newsadmin', password: '123456', remember: document.getElementById('adminRemember').checked }
+            });
+            location.replace(safeReturnUrl(returnUrl, 'admin'));
+        } catch (error) {
+            showMsg(adminMsg, error.message);
+            button.disabled = false;
+        }
+    };
+
+    activateRole(initialRole, false);
+</script>
+</body>
+</html>

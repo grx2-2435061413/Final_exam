@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="login-page">
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="mark">风</div>
+        <h1>注册微风视频</h1>
+        <p>使用手机号创建账号</p>
+    </div>
+
+    <form id="form">
+        <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" type="tel" maxlength="6" inputmode="numeric" autocomplete="username" placeholder="请输入 6 位手机号" required>
+        </div>
+        <div class="field">
+            <label for="nickname">昵称</label>
+            <input id="nickname" type="text" maxlength="30" autocomplete="nickname" placeholder="展示给其他用户的昵称" required>
+        </div>
+        <div class="field">
+            <label for="password">密码</label>
+            <input id="password" type="password" minlength="6" autocomplete="new-password" placeholder="至少 6 位" required>
+        </div>
+        <div class="field">
+            <label for="confirm">确认密码</label>
+            <input id="confirm" type="password" minlength="6" autocomplete="new-password" placeholder="再次输入密码" required>
+        </div>
+        <button class="btn btn-primary btn-block" id="submitBtn" type="submit">注册</button>
+        <div id="msg" class="msg"></div>
+        <div class="auth-links">
+            <span>注册后会自动分配用户名</span>
+            <a href="login.html">已有账号，去登录</a>
+        </div>
+    </form>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const prefillPhone = params.get('phone');
+    if (prefillPhone) {
+        document.getElementById('phone').value = prefillPhone;
+    }
+
+    document.getElementById('form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('submitBtn');
+        const msg = document.getElementById('msg');
+        const phone = document.getElementById('phone').value.trim();
+        const nickname = document.getElementById('nickname').value.trim();
+        const password = document.getElementById('password').value;
+        const confirm = document.getElementById('confirm').value;
+        if (!/^\d{6}$/.test(phone)) {
+            showMsg(msg, '请输入正确的 6 位手机号');
+            return;
+        }
+        if (password !== confirm) {
+            showMsg(msg, '两次输入的密码不一致');
+            return;
+        }
+        button.disabled = true;
+        showMsg(msg, '');
+        try {
+            await api('api/auth/register', { method: 'POST', body: { phone, password, confirm_password: confirm, nickname } });
+            showMsg(msg, '注册成功，正在前往登录...', true);
+            setTimeout(() => location.replace('login.html?phone=' + encodeURIComponent(phone)), 700);
+        } catch (error) {
+            if (error.code === 'PHONE_EXISTS') {
+                showMsg(msg, '该手机号已经注册过，正在前往登录...');
+                setTimeout(() => location.replace('login.html?phone=' + encodeURIComponent(phone)), 1000);
+            } else {
+                showMsg(msg, error.message);
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

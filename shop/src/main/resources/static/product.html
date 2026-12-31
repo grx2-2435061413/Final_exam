@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品详情 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">购物中心</a>
+            <a href="cart.html">购物车<span id="cartCount"></span></a>
+            <a href="orders.html">我的订单</a>
+        </nav>
+        <div class="userbox" id="userbox"></div>
+    </div>
+</div>
+<div class="page">
+    <a class="muted small" href="index.html">← 返回购物中心</a>
+    <div id="content" style="margin-top:14px"></div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let product = null;
+
+    async function init() {
+        const me = await requireUser();
+        initUserHeader(me);
+        const id = new URLSearchParams(location.search).get('id');
+        if (!id) throw new Error('缺少商品编号');
+        product = await api('api/products/' + encodeURIComponent(id));
+        render();
+        refreshCartCount();
+    }
+
+    function render() {
+        const cover = product.image_url
+            ? '<img src="' + esc(product.image_url) + '" alt="">'
+            : esc(categoryName(product.category_code));
+        document.getElementById('content').innerHTML =
+            '<div class="panel">' +
+            '<div class="product-hero">' +
+            '<div class="product-image">' + cover + '</div>' +
+            '<div>' +
+            '<span class="badge badge-blue">' + esc(categoryName(product.category_code)) + '</span>' +
+            '<h1 style="margin:12px 0 6px;font-size:24px">' + esc(product.name) + '</h1>' +
+            '<div style="color:#dc2626;font-size:28px;font-weight:800">¥' + money(product.price) + '</div>' +
+            '<p class="big-stock" style="margin:14px 0 12px">库存：<b id="stockText">' + esc(product.stock) + '</b> 件</p>' +
+            '<div class="field" style="max-width:210px"><label style="font-size:15px;font-weight:700">购买数量</label>' +
+            '<input id="quantity" class="qty-input" type="number" min="1" max="' + esc(product.stock) + '" value="1"></div>' +
+            '<div class="toolbar" style="margin-bottom:0">' +
+            '<button class="btn btn-primary" id="addCartBtn" type="button">加入购物车</button>' +
+            '<button class="btn btn-secondary" id="buyBtn" type="button">立即购买</button>' +
+            '</div>' +
+            '<div id="msg" class="msg"></div>' +
+            '</div></div></div>' +
+            '<div class="panel">' +
+            '<h2 class="panel-title">商品详情</h2>' +
+            '<div class="product-desc">' + esc(product.description || '暂无商品描述') + '</div>' +
+            '</div>';
+        document.getElementById('addCartBtn').onclick = addCart;
+        document.getElementById('buyBtn').onclick = buyNow;
+    }
+
+    function quantity() {
+        const value = Number(document.getElementById('quantity').value);
+        if (!Number.isInteger(value) || value < 1) {
+            showMsg(document.getElementById('msg'), '请输入正确的购买数量');
+            return 0;
+        }
+        if (product && value > Number(product.stock)) {
+            showMsg(document.getElementById('msg'), '购买数量不能超过库存');
+            return 0;
+        }
+        return value;
+    }
+
+    async function addCart() {
+        const qty = quantity();
+        if (!qty) return;
+        const btn = document.getElementById('addCartBtn');
+        btn.disabled = true;
+        try {
+            await api('api/cart', { method: 'POST', body: { product_id: product.product_id, quantity: qty } });
+            showMsg(document.getElementById('msg'), '已加入购物车', true);
+            refreshCartCount();
+        } catch (error) {
+            showMsg(document.getElementById('msg'), error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function buyNow() {
+        const qty = quantity();
+        if (!qty) return;
+        location.href = 'checkout.html?product_id=' + encodeURIComponent(product.product_id) + '&quantity=' + qty;
+    }
+
+    init().catch(error => {
+        document.getElementById('content').innerHTML = '<div class="panel empty">' + esc(error.message) + '</div>';
+    });
+</script>
+</body>
+</html>

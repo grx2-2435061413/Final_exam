@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a class="active" href="index.html">购物中心</a>
+            <a href="cart.html">购物车<span id="cartCount"></span></a>
+            <a href="orders.html">我的订单</a>
+        </nav>
+        <div class="userbox" id="userbox"></div>
+    </div>
+</div>
+<div class="page">
+    <div class="panel">
+        <div class="toolbar" style="margin-bottom:0">
+            <select id="categoryPicker" style="min-width:120px">
+                <option value="">全部商品</option>
+            </select>
+            <input id="keyword" type="search" placeholder="搜索想买的商品" style="flex:1;min-width:220px">
+            <button class="btn btn-primary" id="searchBtn" type="button">搜索</button>
+        </div>
+    </div>
+
+    <div class="category-buttons" id="categoryButtons"></div>
+
+    <div class="panel">
+        <div id="productGrid" class="grid-5"></div>
+        <div id="empty" class="empty hidden">没有找到相关商品，换个关键词试试</div>
+        <div id="pagination" class="pagination"></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    const PAGE_SIZE = 10;
+    let products = [];
+    let page = 1;
+    let keyword = '';
+    let currentCategory = '';
+
+    async function init() {
+        const me = await requireUser();
+        initUserHeader(me);
+        document.getElementById('categoryPicker').innerHTML = '<option value="">全部商品</option>' + categoryOptions('');
+        renderCategoryButtons();
+        await load();
+        refreshCartCount();
+    }
+
+    function renderCategoryButtons() {
+        const items = [['', '全部']].concat(CATEGORY_CODES.map(code => [code, categoryName(code)]));
+        document.getElementById('categoryButtons').innerHTML = items.map(([code, name]) =>
+            '<button type="button" class="category-button' + (code === currentCategory ? ' active' : '') + '" onclick="selectCategory(\'' + code + '\')">' + esc(name) + '</button>'
+        ).join('');
+    }
+
+    async function load() {
+        const params = new URLSearchParams();
+        if (keyword) params.set('keyword', keyword);
+        if (currentCategory) params.set('category', currentCategory);
+        try {
+            products = await api('api/products' + (params.toString() ? '?' + params.toString() : ''));
+            page = 1;
+            render();
+        } catch (error) {
+            document.getElementById('productGrid').innerHTML = '<div class="empty" style="grid-column:1/-1">' + esc(error.message) + '</div>';
+        }
+    }
+
+    function render() {
+        const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
+        if (page > totalPages) page = totalPages;
+        const slice = products.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+        document.getElementById('empty').classList.toggle('hidden', products.length > 0);
+        document.getElementById('productGrid').innerHTML = slice.map(p => {
+            const cover = p.image_url
+                ? '<img src="' + esc(p.image_url) + '" alt="">'
+                : esc(categoryName(p.category_code));
+            return '<article class="product-card" onclick="openProduct(\'' + esc(p.product_id) + '\')">' +
+                '<div class="cover">' + cover + '</div>' +
+                '<div class="body">' +
+                '<span class="badge badge-blue">' + esc(categoryName(p.category_code)) + '</span>' +
+                '<div class="name">' + esc(p.name) + '</div>' +
+                '<div class="muted small">库存 ' + esc(p.stock) + ' 件</div>' +
+                '<div class="foot"><span class="price">¥' + money(p.price) + '</span><span class="btn btn-primary btn-small">查看</span></div>' +
+                '</div></article>';
+        }).join('');
+        renderPagination(totalPages);
+    }
+
+    function renderPagination(totalPages) {
+        if (totalPages <= 1) {
+            document.getElementById('pagination').innerHTML = '';
+            return;
+        }
+        let html = '<button type="button" ' + (page <= 1 ? 'disabled' : '') + ' onclick="goPage(' + (page - 1) + ')">上一页</button>';
+        for (let i = 1; i <= totalPages; i++) {
+            html += '<button type="button" class="' + (i === page ? 'active' : '') + '" onclick="goPage(' + i + ')">' + i + '</button>';
+        }
+        html += '<button type="button" ' + (page >= totalPages ? 'disabled' : '') + ' onclick="goPage(' + (page + 1) + ')">下一页</button>';
+        document.getElementById('pagination').innerHTML = html;
+    }
+
+    function goPage(next) {
+        page = next;
+        render();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openProduct(id) {
+        recordClick(id);
+        location.href = 'product.html?id=' + encodeURIComponent(id);
+    }
+
+    async function search() {
+        keyword = document.getElementById('keyword').value.trim();
+        currentCategory = document.getElementById('categoryPicker').value;
+        renderCategoryButtons();
+        if (currentCategory) {
+            api('api/behavior', { method: 'POST', body: { event_type: 'SEARCH', category_code: currentCategory } }).catch(() => {});
+        }
+        await load();
+    }
+
+    async function selectCategory(code) {
+        currentCategory = code;
+        document.getElementById('categoryPicker').value = code;
+        keyword = '';
+        document.getElementById('keyword').value = '';
+        renderCategoryButtons();
+        await load();
+    }
+
+    document.getElementById('searchBtn').onclick = search;
+    document.getElementById('keyword').addEventListener('keydown', e => { if (e.key === 'Enter') search(); });
+    init().catch(() => {});
+</script>
+</body>
+</html>
