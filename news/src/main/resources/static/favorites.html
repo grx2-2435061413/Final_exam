@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>收藏夹 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="news-topbar">
+        <div class="top-left">
+            <a href="index.html">← 首页</a>
+            <span class="muted"> · </span>
+            <a href="favorites.html">★ 收藏夹</a>
+        </div>
+        <a class="brand brand-center" href="index.html">今日资讯</a>
+        <div class="userbox">
+            <span class="user-name" id="userName"></span>
+            <button class="link-btn" type="button" onclick="logout()">退出</button>
+        </div>
+    </div>
+</header>
+
+<main class="page narrow-page">
+    <h1 class="page-title">我的收藏</h1>
+    <div class="favorite-list" id="favoriteList"></div>
+    <div class="empty hidden" id="emptyState">还没有收藏任何新闻</div>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+    async function loadFavorites() {
+        const list = document.getElementById('favoriteList');
+        const empty = document.getElementById('emptyState');
+        list.innerHTML = '<div class="empty">正在加载…</div>';
+        try {
+            const favorites = await api('api/favorites');
+            list.innerHTML = favorites.map(article =>
+                '<div class="news-row favorite-row">' +
+                '<div class="news-row-main">' +
+                '<h2><a href="article.html?id=' + encodeURIComponent(article.article_id) + '">' + esc(article.title) + '</a></h2>' +
+                '<p>' + esc(article.summary || '') + '</p>' +
+                '<div class="news-meta"><span class="badge badge-blue">' + esc(article.category_name || newsCategoryName(article.content_category)) + '</span>' +
+                '<span>收藏于 ' + esc(when(article.favorited_at)) + '</span></div>' +
+                '</div>' +
+                '<div class="favorite-actions"><button class="btn btn-secondary btn-small" type="button" data-id="' + esc(article.article_id) + '">取消收藏</button></div>' +
+                '</div>').join('');
+            empty.classList.toggle('hidden', favorites.length > 0);
+            list.querySelectorAll('[data-id]').forEach(button => {
+                button.onclick = async () => {
+                    button.disabled = true;
+                    try {
+                        await api('api/articles/' + encodeURIComponent(button.dataset.id) + '/favorite', { method: 'POST' });
+                        await loadFavorites();
+                    } catch (error) {
+                        alert(error.message);
+                        button.disabled = false;
+                    }
+                };
+            });
+        } catch (error) {
+            list.innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+            empty.classList.add('hidden');
+        }
+    }
+
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname || me.username || me.phone || '';
+        await loadFavorites();
+    }
+
+    init().catch(error => {
+        document.getElementById('favoriteList').innerHTML = '<div class="empty">' + esc(error.message || '加载失败，请稍后重试') + '</div>';
+    });
+</script>
+</body>
+</html>

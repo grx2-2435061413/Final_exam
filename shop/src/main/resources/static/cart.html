@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>购物车 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="index.html">简购商城</a>
+        <nav class="nav">
+            <a href="index.html">首页</a>
+            <a class="active" href="cart.html">购物车<span id="cartCount"></span></a>
+            <a href="orders.html">我的订单</a>
+        </nav>
+        <div class="userbox"><span id="userName">...</span><a href="javascript:void(0)" onclick="logout()">退出登录</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="panel">
+        <h2 class="panel-title">购物车 <small id="cartSummary"></small></h2>
+        <div id="cartBox" class="empty">加载中...</div>
+    </div>
+    <div class="panel">
+        <h2 class="panel-title">填写收货信息 <small>只购买已勾选的商品</small></h2>
+        <div class="split">
+            <div>
+                <div class="field"><label>收货人</label><input id="receiverName" placeholder="请输入收货人姓名" style="width:100%"></div>
+                <div class="field"><label>联系电话</label><input id="receiverPhone" placeholder="请输入联系电话" style="width:100%"></div>
+                <div class="field"><label>收货地址</label><input id="receiverAddress" placeholder="请输入详细收货地址" style="width:100%"></div>
+                <div class="toolbar" style="margin-bottom:0">
+                    <button class="btn btn-primary" id="checkoutBtn" type="button">购买选中商品</button>
+                    <span class="price" style="font-size:18px;color:#dc2626;font-weight:800">合计：¥<span id="totalText">0.00</span></span>
+                </div>
+                <div id="msg" class="msg"></div>
+            </div>
+            <div class="notice">商品数量可直接在购物车中修改，下单后系统将按当前库存扣减。</div>
+        </div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let items = [];
+    const selected = new Set();
+
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname || me.username || me.phone;
+        await load();
+    }
+
+    async function load() {
+        items = await api('api/cart');
+        const validIds = new Set(items.filter(i => i.status === 'ON_SALE').map(i => i.product_id));
+        [...selected].forEach(id => { if (!validIds.has(id)) selected.delete(id); });
+        render();
+        refreshCartCount();
+    }
+
+    function render() {
+        const box = document.getElementById('cartBox');
+        if (!items.length) {
+            box.className = 'empty';
+            box.innerHTML = '购物车还是空的。 <a href="index.html" style="color:#1d4ed8">去逛逛商品</a>';
+            updateTotal();
+            return;
+        }
+        box.className = '';
+        box.innerHTML = '<div class="table-wrap"><table><thead><tr>' +
+            '<th class="checkbox-cell"><input type="checkbox" id="selectAll" title="全选"></th>' +
+            '<th>商品</th><th>单价</th><th>数量</th><th>小计</th><th>操作</th></tr></thead><tbody>' +
+            items.map(item => {
+                const onSale = item.status === 'ON_SALE';
+                const checked = selected.has(item.product_id) && onSale;
+                return '<tr>' +
+                    '<td class="checkbox-cell"><input type="checkbox" ' + (checked ? 'checked' : '') + (onSale ? '' : ' disabled') + ' onchange="toggleItem(\'' + esc(item.product_id) + '\', this.checked)"></td>' +
+                    '<td><div style="display:flex;gap:10px;align-items:center">' +
+                    '<span class="thumb">' + (item.image_url ? '<img src="' + esc(item.image_url) + '" alt="">' : esc(categoryName(item.category_code).slice(0, 2))) + '</span>' +
+                    '<div><b>' + esc(item.name) + '</b><div class="muted small">' + esc(categoryName(item.category_code)) + (onSale ? '' : ' · <span class="badge badge-red">已下架</span>') + '</div></div>' +
+                    '</div></td>' +
+                    '<td>¥' + money(item.price) + '</td>' +
+                    '<td><input type="number" min="1" max="' + esc(item.stock) + '" value="' + esc(item.quantity) + '" style="width:78px" onchange="changeQuantity(\'' + esc(item.product_id) + '\', this.value)"></td>' +
+                    '<td>¥' + money(item.subtotal) + '</td>' +
+                    '<td><button class="btn btn-secondary btn-small" type="button" onclick="removeItem(\'' + esc(item.product_id) + '\')">移除</button></td>' +
+                    '</tr>';
+            }).join('') + '</tbody></table></div>';
+        const selectAll = document.getElementById('selectAll');
+        const selectable = items.filter(i => i.status === 'ON_SALE');
+        selectAll.checked = selectable.length > 0 && selectable.every(i => selected.has(i.product_id));
+        selectAll.onchange = e => {
+            if (e.target.checked) selectable.forEach(i => selected.add(i.product_id));
+            else selected.clear();
+            render();
+        };
+        updateTotal();
+    }
+
+    function toggleItem(productId, checked) {
+        if (checked) selected.add(productId);
+        else selected.delete(productId);
+        updateTotal();
+    }
+
+    function updateTotal() {
+        let total = 0;
+        let count = 0;
+        items.forEach(item => {
+            if (selected.has(item.product_id)) {
+                total += Number(item.price) * Number(item.quantity);
+                count += Number(item.quantity);
+            }
+        });
+        document.getElementById('totalText').textContent = money(total);
+        document.getElementById('cartSummary').textContent = '共 ' + items.length + ' 种商品，已选 ' + count + ' 件';
+    }
+
+    async function changeQuantity(productId, value) {
+        const qty = Number(value);
+        if (!Number.isInteger(qty) || qty < 1) {
+            showMsg(document.getElementById('msg'), '数量至少为 1');
+            await load();
+            return;
+        }
+        try {
+            await api('api/cart/' + encodeURIComponent(productId), { method: 'PUT', body: { quantity: qty } });
+            await load();
+        } catch (error) {
+            showMsg(document.getElementById('msg'), error.message);
+            await load();
+        }
+    }
+
+    async function removeItem(productId) {
+        try {
+            await api('api/cart/' + encodeURIComponent(productId), { method: 'DELETE' });
+            selected.delete(productId);
+            await load();
+        } catch (error) {
+            showMsg(document.getElementById('msg'), error.message);
+        }
+    }
+
+    document.getElementById('checkoutBtn').onclick = async () => {
+        const msg = document.getElementById('msg');
+        const checkoutItems = items.filter(i => selected.has(i.product_id)).map(i => ({ product_id: i.product_id, quantity: Number(i.quantity) }));
+        if (!checkoutItems.length) {
+            showMsg(msg, '请先勾选要购买的商品');
+            return;
+        }
+        const btn = document.getElementById('checkoutBtn');
+        btn.disabled = true;
+        try {
+            const order = await api('api/orders', {
+                method: 'POST',
+                body: {
+                    items: checkoutItems,
+                    receiver_name: document.getElementById('receiverName').value.trim(),
+                    receiver_phone: document.getElementById('receiverPhone').value.trim(),
+                    receiver_address: document.getElementById('receiverAddress').value.trim()
+                }
+            });
+            location.href = 'order.html?id=' + encodeURIComponent(order.order_id);
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    };
+
+    init().catch(error => {
+        const box = document.getElementById('cartBox');
+        box.className = 'empty';
+        box.textContent = error.message;
+    });
+</script>
+</body>
+</html>

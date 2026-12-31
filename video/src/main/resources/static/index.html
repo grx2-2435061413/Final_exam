@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="header-inner">
+        <a class="brand" href="index.html">微风<span>视频</span></a>
+        <div class="header-links">
+            <a class="header-link" href="history.html">历史记录</a>
+            <a class="header-link" href="favorites.html">收藏夹</a>
+        </div>
+        <form class="search-box" id="searchForm">
+            <input id="keyword" type="search" placeholder="搜索视频" autocomplete="off">
+            <button type="submit">搜索</button>
+        </form>
+        <div class="user-box">
+            <span id="userName"></span>
+            <button class="link-btn" type="button" onclick="logout()">退出</button>
+        </div>
+    </div>
+</header>
+
+<div class="home-layout">
+    <aside class="side-nav" id="sideNav">
+        <a href="index.html" data-cat="">首页</a>
+        <a href="index.html?category=SCIENCE" data-cat="SCIENCE">科普</a>
+        <a href="index.html?category=ENT" data-cat="ENT">娱乐</a>
+        <a href="index.html?category=EDU" data-cat="EDU">教育</a>
+        <a href="index.html?category=DIGITAL" data-cat="DIGITAL">数码</a>
+        <a href="index.html?category=SPORTS" data-cat="SPORTS">体育</a>
+        <a href="index.html?category=GAME" data-cat="GAME">游戏</a>
+    </aside>
+
+    <main class="home-main">
+        <div class="section-head">
+            <h1 class="section-title" id="listTitle">全部视频</h1>
+            <span class="section-count" id="resultCount"></span>
+        </div>
+        <div class="video-grid" id="videoGrid"></div>
+        <div class="empty hidden" id="empty">没有找到相关视频</div>
+    </main>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const currentCategory = params.get('category') || '';
+    let currentKeyword = params.get('keyword') || '';
+    document.getElementById('keyword').value = currentKeyword;
+
+    function markNav() {
+        document.querySelectorAll('#sideNav a').forEach(a => {
+            a.classList.toggle('active', (a.dataset.cat || '') === currentCategory);
+        });
+    }
+
+    function renderList(list, ad) {
+        const grid = document.getElementById('videoGrid');
+        const tiles = [];
+        list.forEach((v, index) => {
+            if (ad && index === 4) {
+                tiles.push(adCard(ad));
+            }
+            tiles.push(videoCard(v));
+        });
+        if (ad && list.length <= 4) {
+            tiles.push(adCard(ad));
+        }
+        grid.innerHTML = tiles.join('');
+        document.getElementById('empty').classList.toggle('hidden', list.length > 0);
+        document.getElementById('resultCount').textContent = list.length ? '共 ' + list.length + ' 个视频' : '';
+        if (currentKeyword) {
+            document.getElementById('listTitle').textContent = '搜索：' + currentKeyword;
+        } else if (currentCategory) {
+            document.getElementById('listTitle').textContent = categoryName(currentCategory);
+        } else {
+            document.getElementById('listTitle').textContent = '全部视频';
+        }
+    }
+
+    async function loadVideos() {
+        const query = new URLSearchParams();
+        if (currentCategory) query.set('category', currentCategory);
+        if (currentKeyword) query.set('keyword', currentKeyword);
+        const list = await api('api/videos' + (query.toString() ? '?' + query.toString() : ''));
+        let ad = null;
+        const data = await requestAd('slot_video_home_feed');
+        if (data && data.ad) {
+            ad = data.ad;
+        }
+        renderList(list, ad);
+        if (ad) {
+            trackImpression(ad);
+        }
+    }
+
+    document.getElementById('searchForm').addEventListener('submit', event => {
+        event.preventDefault();
+        currentKeyword = document.getElementById('keyword').value.trim();
+        loadVideos().catch(error => {
+            document.getElementById('videoGrid').innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+        });
+    });
+
+    async function init() {
+        const me = await requireUser();
+        bindUserHeader(me);
+        markNav();
+        await loadVideos();
+    }
+
+    init().catch(error => {
+        document.getElementById('videoGrid').innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+    });
+</script>
+</body>
+</html>

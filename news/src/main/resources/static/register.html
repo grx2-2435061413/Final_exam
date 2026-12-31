@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="auth-page">
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="auth-mark">闻</div>
+        <h1>今日资讯</h1>
+        <p>创建你的阅读账号</p>
+    </div>
+
+    <div class="auth-tabs" role="tablist">
+        <button class="auth-tab active" id="tabUser" type="button" data-role="user">用户</button>
+        <button class="auth-tab" id="tabAdmin" type="button" data-role="admin">新闻管家</button>
+    </div>
+
+    <form id="userForm" class="auth-panel active" novalidate>
+        <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" type="tel" maxlength="11" inputmode="numeric" placeholder="请输入 11 位手机号" autocomplete="tel">
+        </div>
+        <div class="field">
+            <label for="nickname">昵称</label>
+            <input id="nickname" type="text" maxlength="30" placeholder="你希望别人怎么称呼你" autocomplete="nickname">
+        </div>
+        <div class="field">
+            <label for="password">密码</label>
+            <input id="password" type="password" maxlength="64" placeholder="至少 6 位" autocomplete="new-password">
+        </div>
+        <div class="field">
+            <label for="confirmPassword">确认密码</label>
+            <input id="confirmPassword" type="password" maxlength="64" placeholder="请再次输入密码" autocomplete="new-password">
+        </div>
+        <button class="btn btn-primary btn-block" id="submitBtn" type="submit">注册</button>
+        <div id="msg" class="msg"></div>
+        <div class="auth-links">
+            <a href="login.html">已有账号？返回登录</a>
+        </div>
+    </form>
+
+    <div id="adminPanel" class="auth-panel">
+        <p class="auth-note">新闻管家账号由系统统一分配，不能自行注册，也没有开放注册入口。</p>
+        <div class="auth-divider"></div>
+        <a class="btn btn-primary btn-block" href="login.html?role=admin">前往新闻管家登录</a>
+    </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const userForm = document.getElementById('userForm');
+    const adminPanel = document.getElementById('adminPanel');
+    const msg = document.getElementById('msg');
+
+    function activateRole(role) {
+        const isAdmin = role === 'admin';
+        document.getElementById('tabUser').classList.toggle('active', !isAdmin);
+        document.getElementById('tabAdmin').classList.toggle('active', isAdmin);
+        userForm.classList.toggle('active', !isAdmin);
+        adminPanel.classList.toggle('active', isAdmin);
+        const url = new URL(location.href);
+        if (isAdmin) url.searchParams.set('role', 'admin');
+        else url.searchParams.delete('role');
+        history.replaceState(null, '', url);
+    }
+
+    document.getElementById('tabUser').onclick = () => activateRole('user');
+    document.getElementById('tabAdmin').onclick = () => activateRole('admin');
+
+    if (params.get('phone')) document.getElementById('phone').value = params.get('phone');
+
+    userForm.onsubmit = async event => {
+        event.preventDefault();
+        showMsg(msg, '');
+        const phone = document.getElementById('phone').value.trim();
+        const nickname = document.getElementById('nickname').value.trim();
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+        if (!/^1\d{10}$/.test(phone)) {
+            showMsg(msg, '请输入正确的 11 位手机号');
+            return;
+        }
+        if (!nickname) {
+            showMsg(msg, '请输入昵称');
+            return;
+        }
+        if (password.length < 6) {
+            showMsg(msg, '密码至少 6 位');
+            return;
+        }
+        if (password !== confirmPassword) {
+            showMsg(msg, '两次输入的密码不一致');
+            return;
+        }
+        const button = document.getElementById('submitBtn');
+        button.disabled = true;
+        try {
+            await api('api/auth/register', {
+                method: 'POST',
+                body: { phone, password, confirm_password: confirmPassword, nickname }
+            });
+            showMsg(msg, '注册成功，正在前往登录…', true);
+            setTimeout(() => location.href = 'login.html?phone=' + encodeURIComponent(phone), 900);
+        } catch (error) {
+            if (error.code === 'PHONE_EXISTS') {
+                showMsg(msg, '该手机号已经注册过，正在前往登录…');
+                setTimeout(() => location.href = 'login.html?phone=' + encodeURIComponent(phone), 900);
+                return;
+            }
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    activateRole(params.get('role') === 'admin' ? 'admin' : 'user');
+</script>
+</body>
+</html>

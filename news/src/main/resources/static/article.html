@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新闻详情 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="news-topbar">
+        <div class="top-left">
+            <a href="index.html">← 返回</a>
+            <span class="muted"> · </span>
+            <a href="favorites.html">★ 收藏夹</a>
+        </div>
+        <a class="brand brand-center" href="index.html">今日资讯</a>
+        <div class="userbox">
+            <span class="user-name" id="userName"></span>
+            <button class="link-btn" type="button" onclick="logout()">退出</button>
+        </div>
+    </div>
+</header>
+
+<main class="page narrow-page">
+    <div id="articleRoot"></div>
+</main>
+
+<script src="assets/app.js"></script>
+<script>
+    let articleId = '';
+    let currentArticle = null;
+    let favorited = false;
+
+    function paragraphs(content) {
+        const parts = String(content || '').split(/\n+/).map(item => item.trim()).filter(Boolean);
+        return (parts.length ? parts : [String(content || '')]).map(part => '<p>' + esc(part) + '</p>').join('');
+    }
+
+    function renderArticle(article) {
+        const cover = article.cover_url
+            ? '<img class="article-cover" src="' + esc(article.cover_url) + '" alt="" onerror="this.remove()">'
+            : '';
+        const summary = article.summary
+            ? '<div class="article-summary">' + esc(article.summary) + '</div>'
+            : '';
+        document.getElementById('articleRoot').innerHTML =
+            '<article class="article-card">' +
+            '<h1 class="article-title">' + esc(article.title) + '</h1>' +
+            '<div class="article-meta"><span class="badge badge-blue">' + esc(article.category_name || newsCategoryName(article.content_category)) + '</span>' +
+            '<span>' + esc(when(article.published_at)) + '</span></div>' +
+            cover + summary +
+            '<div class="article-body">' + paragraphs(article.content) + '</div>' +
+            '<div class="article-ad hidden" id="articleAd"></div>' +
+            '<div class="article-actions">' +
+            '<button class="action-btn" id="commentJump" type="button">评论 (<span id="commentCount">' + Number(article.comment_count || 0) + '</span>)</button>' +
+            '<button class="action-btn" id="favBtn" type="button">☆ 收藏</button>' +
+            '</div>' +
+            '<section class="comments" id="commentsSection">' +
+            '<h3>评论</h3>' +
+            '<form class="comment-form" id="commentForm">' +
+            '<textarea id="commentContent" maxlength="500" placeholder="说说你的看法…"></textarea>' +
+            '<div class="form-foot"><span class="muted small">友善交流，理性表达</span>' +
+            '<button class="btn btn-primary btn-small" id="commentSubmit" type="submit">发表评论</button></div>' +
+            '<div id="commentMsg" class="msg"></div>' +
+            '</form>' +
+            '<div class="comment-list" id="commentList"></div>' +
+            '</section>' +
+            '</article>';
+
+        document.getElementById('commentJump').onclick = () => {
+            document.getElementById('commentsSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            document.getElementById('commentContent').focus();
+        };
+        document.getElementById('favBtn').onclick = toggleFavorite;
+        document.getElementById('commentForm').onsubmit = submitComment;
+        renderFavoriteButton();
+    }
+
+    function renderFavoriteButton() {
+        const button = document.getElementById('favBtn');
+        if (!button) return;
+        button.classList.toggle('active', favorited);
+        button.textContent = favorited ? '★ 已收藏' : '☆ 收藏';
+    }
+
+    async function toggleFavorite() {
+        const button = document.getElementById('favBtn');
+        if (!button || button.disabled) return;
+        button.disabled = true;
+        try {
+            const data = await api('api/articles/' + encodeURIComponent(articleId) + '/favorite', { method: 'POST' });
+            favorited = !!data.favorited;
+            renderFavoriteButton();
+        } catch (error) {
+            alert(error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function loadAd(article) {
+        const box = document.getElementById('articleAd');
+        if (!box) return;
+        const params = new URLSearchParams({ slotId: 'slot_news_article_bottom' });
+        if (article.context_category) params.set('contextCategory', article.context_category);
+        try {
+            const data = await api('api/ad?' + params.toString());
+            const ad = data.ad;
+            if (!ad) return;
+            const image = ad.image_url
+                ? '<img src="' + esc(ad.image_url) + '" alt="" onerror="this.remove()">'
+                : '';
+            const link = 'api/ad/click?requestId=' + encodeURIComponent(ad.request_id);
+            box.innerHTML = '<div class="article-ad-row">' + image +
+                '<div><span class="ad-tag">广告</span><h3><a href="' + link + '" target="_blank" rel="noopener">' + esc(ad.title || '') + '</a></h3>' +
+                '<p>' + esc(ad.description || '') + '</p>' +
+                '<a class="btn btn-primary btn-small" href="' + link + '" target="_blank" rel="noopener">查看详情</a></div></div>';
+            box.classList.remove('hidden');
+            api('api/ad/impression', { method: 'POST', body: { request_id: ad.request_id, ad_id: ad.ad_id } }).catch(() => {});
+        } catch (ignored) {
+            box.classList.add('hidden');
+        }
+    }
+
+    async function loadComments() {
+        const list = document.getElementById('commentList');
+        try {
+            const comments = await api('api/articles/' + encodeURIComponent(articleId) + '/comments');
+            document.getElementById('commentCount').textContent = comments.length;
+            list.innerHTML = comments.length
+                ? comments.map(comment =>
+                    '<div class="comment-item"><div class="comment-head"><b>' + esc(comment.nickname || '用户') + '</b>' +
+                    '<span>' + esc(when(comment.created_at)) + '</span></div>' +
+                    '<p>' + esc(comment.content) + '</p></div>').join('')
+                : '<div class="empty">还没有评论，来写第一条吧</div>';
+        } catch (error) {
+            list.innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
+        }
+    }
+
+    async function submitComment(event) {
+        event.preventDefault();
+        const input = document.getElementById('commentContent');
+        const msg = document.getElementById('commentMsg');
+        const button = document.getElementById('commentSubmit');
+        const content = input.value.trim();
+        if (!content) {
+            showMsg(msg, '请输入评论内容');
+            return;
+        }
+        button.disabled = true;
+        try {
+            await api('api/articles/' + encodeURIComponent(articleId) + '/comments', { method: 'POST', body: { content } });
+            input.value = '';
+            showMsg(msg, '评论已发布', true);
+            await loadComments();
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function init() {
+        const me = await requireUser();
+        document.getElementById('userName').textContent = me.nickname || me.username || me.phone || '';
+        articleId = new URLSearchParams(location.search).get('id') || '';
+        if (!articleId) throw new Error('缺少新闻编号');
+        currentArticle = await api('api/articles/' + encodeURIComponent(articleId));
+        favorited = !!currentArticle.favorited;
+        renderArticle(currentArticle);
+        await Promise.all([loadAd(currentArticle), loadComments()]);
+    }
+
+    init().catch(error => {
+        document.getElementById('articleRoot').innerHTML = '<div class="article-card"><div class="empty">' + esc(error.message || '加载失败，请稍后重试') + '</div></div>';
+    });
+</script>
+</body>
+</html>

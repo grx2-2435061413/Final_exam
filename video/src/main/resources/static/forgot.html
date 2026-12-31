@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>找回密码 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="login-page">
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="mark">风</div>
+        <h1>找回密码</h1>
+        <p>重新设置登录密码</p>
+    </div>
+
+    <div class="role-tabs">
+        <a class="role-tab active" href="forgot.html">普通用户</a>
+        <a class="role-tab" href="login.html?role=admin">视频管家</a>
+    </div>
+
+    <form id="form">
+        <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" type="tel" maxlength="11" inputmode="numeric" autocomplete="username" placeholder="请输入注册时的手机号" required>
+        </div>
+        <div class="field">
+            <label for="password">新密码</label>
+            <input id="password" type="password" minlength="6" autocomplete="new-password" placeholder="至少 6 位" required>
+        </div>
+        <div class="field">
+            <label for="confirm">确认新密码</label>
+            <input id="confirm" type="password" minlength="6" autocomplete="new-password" placeholder="再次输入新密码" required>
+        </div>
+        <button class="btn btn-primary btn-block" id="submitBtn" type="submit">重置密码</button>
+        <div id="msg" class="msg"></div>
+        <div class="auth-links">
+            <a href="register.html">没有账号？去注册</a>
+            <a href="login.html">返回登录</a>
+        </div>
+    </form>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const prefillPhone = params.get('phone');
+    if (prefillPhone) {
+        document.getElementById('phone').value = prefillPhone;
+    }
+
+    document.getElementById('form').addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('submitBtn');
+        const msg = document.getElementById('msg');
+        const phone = document.getElementById('phone').value.trim();
+        const password = document.getElementById('password').value;
+        const confirm = document.getElementById('confirm').value;
+        if (!/^1\d{10}$/.test(phone)) {
+            showMsg(msg, '请输入正确的 11 位手机号');
+            return;
+        }
+        if (password !== confirm) {
+            showMsg(msg, '两次输入的密码不一致');
+            return;
+        }
+        button.disabled = true;
+        showMsg(msg, '');
+        try {
+            await api('api/auth/forgot', { method: 'POST', body: { phone, password, confirm_password: confirm } });
+            showMsg(msg, '密码已重置，正在前往登录...', true);
+            setTimeout(() => location.href = 'login.html?phone=' + encodeURIComponent(phone), 800);
+        } catch (error) {
+            if (error.code === 'PHONE_NOT_FOUND') {
+                showMsg(msg, '该手机号还没有注册，请先注册账号');
+            } else {
+                showMsg(msg, error.message);
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+</script>
+</body>
+</html>

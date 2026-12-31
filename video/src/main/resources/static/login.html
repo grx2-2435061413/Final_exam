@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>登录 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body class="login-page">
+<div class="auth-card">
+    <div class="auth-brand">
+        <div class="mark">风</div>
+        <h1>微风视频</h1>
+        <p>登录后继续观看</p>
+    </div>
+
+    <div class="role-tabs" role="tablist">
+        <button class="role-tab" id="tabUser" type="button">普通用户</button>
+        <button class="role-tab" id="tabAdmin" type="button">视频管家</button>
+    </div>
+
+    <form id="userForm" class="auth-form">
+        <div class="field">
+            <label for="phone">手机号</label>
+            <input id="phone" type="tel" maxlength="11" inputmode="numeric" autocomplete="username" placeholder="请输入 11 位手机号" required>
+        </div>
+        <div class="field">
+            <label for="password">密码</label>
+            <input id="password" type="password" autocomplete="current-password" placeholder="请输入密码" required>
+        </div>
+        <div class="field">
+            <label for="code">验证码</label>
+            <div class="code-row">
+                <input id="code" type="text" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码" required>
+                <button class="btn btn-secondary" id="codeBtn" type="button">获取验证码</button>
+            </div>
+            <div class="test-code" id="testCode"></div>
+        </div>
+        <label class="checkbox"><input id="remember" type="checkbox" checked> 7 天内自动登录</label>
+        <button class="btn btn-primary btn-block" id="userSubmit" type="submit">登录</button>
+        <div id="userMsg" class="msg"></div>
+        <div class="auth-links">
+            <a id="forgotLink" href="forgot.html">忘记密码</a>
+            <a id="registerLink" href="register.html">注册新账号</a>
+        </div>
+    </form>
+
+    <form id="adminForm" class="auth-form hidden">
+        <div class="field">
+            <label for="username">管理员账号</label>
+            <input id="username" type="text" autocomplete="username" value="videoadmin" placeholder="请输入管理员账号" required>
+        </div>
+        <div class="field">
+            <label for="adminPassword">密码</label>
+            <input id="adminPassword" type="password" autocomplete="current-password" value="123456" placeholder="请输入密码" required>
+        </div>
+        <button class="btn btn-primary btn-block" id="adminSubmit" type="submit">登录管理后台</button>
+        <div id="adminMsg" class="msg"></div>
+    </form>
+
+    <div class="demo-hint" id="demoHint"></div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    const params = new URLSearchParams(location.search);
+    const returnUrl = safeLocal(params.get('returnUrl'));
+    const prefillPhone = params.get('phone');
+    let role = params.get('role') === 'admin' ? 'admin' : 'user';
+    let countdownTimer = null;
+    if (prefillPhone) {
+        document.getElementById('phone').value = prefillPhone;
+    }
+
+    function safeLocal(value) {
+        if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\r') || value.includes('\n')) {
+            return '';
+        }
+        return value;
+    }
+
+    function setRole(next) {
+        role = next;
+        document.getElementById('tabUser').classList.toggle('active', role === 'user');
+        document.getElementById('tabAdmin').classList.toggle('active', role === 'admin');
+        document.getElementById('userForm').classList.toggle('hidden', role !== 'user');
+        document.getElementById('adminForm').classList.toggle('hidden', role !== 'admin');
+        document.getElementById('demoHint').innerHTML = role === 'admin'
+            ? '演示账号：<b>videoadmin</b> / <b>123456</b>'
+            : '演示用户：<b>13800000000</b> / <b>123456</b>';
+        document.title = (role === 'admin' ? '视频管家登录' : '登录') + ' · 微风视频';
+    }
+
+    function startCountdown(seconds) {
+        const button = document.getElementById('codeBtn');
+        let left = seconds;
+        button.disabled = true;
+        button.textContent = left + ' 秒后重发';
+        if (countdownTimer) clearInterval(countdownTimer);
+        countdownTimer = setInterval(() => {
+            left -= 1;
+            if (left <= 0) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+                button.disabled = false;
+                button.textContent = '重新获取';
+            } else {
+                button.textContent = left + ' 秒后重发';
+            }
+        }, 1000);
+    }
+
+    document.getElementById('codeBtn').addEventListener('click', async () => {
+        const phone = document.getElementById('phone').value.trim();
+        const msg = document.getElementById('userMsg');
+        if (!/^1\d{10}$/.test(phone)) {
+            showMsg(msg, '请输入正确的 11 位手机号');
+            return;
+        }
+        showMsg(msg, '');
+        const button = document.getElementById('codeBtn');
+        button.disabled = true;
+        try {
+            const data = await api('api/auth/code', { method: 'POST', body: { phone } });
+            document.getElementById('testCode').textContent = '测试验证码：' + data.code + '（' + data.expires_in + ' 秒内有效）';
+            startCountdown(data.expires_in || 60);
+        } catch (error) {
+            showMsg(msg, error.message);
+            button.disabled = false;
+        }
+    });
+
+    document.getElementById('userForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('userSubmit');
+        const msg = document.getElementById('userMsg');
+        const phone = document.getElementById('phone').value.trim();
+        const password = document.getElementById('password').value;
+        const code = document.getElementById('code').value.trim();
+        const remember = document.getElementById('remember').checked;
+        button.disabled = true;
+        showMsg(msg, '');
+        try {
+            await api('api/auth/login', { method: 'POST', body: { phone, password, code, remember } });
+            location.href = (returnUrl && !returnUrl.toLowerCase().includes('admin')) ? returnUrl : 'index.html';
+        } catch (error) {
+            if (error.code === 'PHONE_NOT_FOUND') {
+                showMsg(msg, '该手机号还没有注册，正在前往注册...');
+                setTimeout(() => location.href = 'register.html?phone=' + encodeURIComponent(phone), 900);
+            } else if (error.code === 'PASSWORD_LOCKED') {
+                showMsg(msg, '密码错误次数已达上限，正在前往找回密码...');
+                setTimeout(() => location.href = 'forgot.html?phone=' + encodeURIComponent(phone), 1100);
+            } else {
+                showMsg(msg, error.message);
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    document.getElementById('adminForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const button = document.getElementById('adminSubmit');
+        const msg = document.getElementById('adminMsg');
+        button.disabled = true;
+        showMsg(msg, '');
+        try {
+            await api('api/auth/admin-login', {
+                method: 'POST',
+                body: {
+                    username: document.getElementById('username').value.trim(),
+                    password: document.getElementById('adminPassword').value
+                }
+            });
+            location.href = (returnUrl && returnUrl.toLowerCase().startsWith('/admin')) ? returnUrl : 'admin.html';
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
+    document.getElementById('tabUser').addEventListener('click', () => setRole('user'));
+    document.getElementById('tabAdmin').addEventListener('click', () => setRole('admin'));
+    document.getElementById('forgotLink').addEventListener('click', () => {
+        const phone = document.getElementById('phone').value.trim();
+        document.getElementById('forgotLink').href = 'forgot.html' + (phone ? '?phone=' + encodeURIComponent(phone) : '');
+    });
+    document.getElementById('registerLink').addEventListener('click', () => {
+        const phone = document.getElementById('phone').value.trim();
+        document.getElementById('registerLink').href = 'register.html' + (phone ? '?phone=' + encodeURIComponent(phone) : '');
+    });
+
+    setRole(role);
+</script>
+</body>
+</html>

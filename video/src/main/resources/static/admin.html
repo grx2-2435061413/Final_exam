@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>视频管家后台 · 微风视频</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-side">
+        <div class="admin-brand">微风视频<small>视频管家后台</small></div>
+        <nav class="admin-nav">
+            <button id="navVideos" type="button" class="active" data-section="videos">视频管理</button>
+            <button id="navSlots" type="button" data-section="slots">广告位管理</button>
+        </nav>
+        <a class="publisher-link" id="publisherLink" href="#" target="_blank" rel="noopener">广告平台 · 视频发布者 ↗</a>
+        <div class="side-bottom">
+            <span id="adminName"></span>
+            <button class="logout-btn" type="button" onclick="adminLogout()">退出登录</button>
+        </div>
+    </aside>
+
+    <main class="admin-main">
+        <div class="admin-head">
+            <h1 id="pageTitle">视频管理</h1>
+            <div class="who">视频管家后台 · <span id="adminNameTop"></span></div>
+        </div>
+
+        <section id="videosSection">
+            <div class="panel">
+                <div class="admin-section-title">
+                    <span id="videoFormTitle">新增视频</span>
+                    <small>发布后不可编辑，仅草稿可修改</small>
+                </div>
+                <form id="videoForm">
+                    <input id="editId" type="hidden">
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="vTitle">标题</label>
+                            <input id="vTitle" maxlength="150" placeholder="请输入视频标题" required>
+                        </div>
+                        <div class="field">
+                            <label for="vCategory">分类</label>
+                            <select id="vCategory">
+                                <option value="SCIENCE">科普</option>
+                                <option value="ENT">娱乐</option>
+                                <option value="EDU">教育</option>
+                                <option value="DIGITAL">数码</option>
+                                <option value="SPORTS">体育</option>
+                                <option value="GAME">游戏</option>
+                            </select>
+                        </div>
+                        <div class="field full">
+                            <label for="vSummary">摘要</label>
+                            <input id="vSummary" maxlength="500" placeholder="一句话介绍这个视频" required>
+                        </div>
+                        <div class="field">
+                            <label for="vUrl">视频链接</label>
+                            <input id="vUrl" value="media/sample.mp4" placeholder="media/sample.mp4 或可访问的视频地址" required>
+                        </div>
+                        <div class="field">
+                            <label for="vCover">封面链接（可选）</label>
+                            <input id="vCover" placeholder="不填则显示分类封面">
+                        </div>
+                        <div class="field full">
+                            <label for="vContent">正文说明（可选）</label>
+                            <textarea id="vContent" placeholder="补充视频内容说明"></textarea>
+                        </div>
+                        <div class="field full">
+                            <label class="checkbox"><input id="vPush" type="checkbox"> 推荐至首页</label>
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button class="btn btn-primary" id="videoSave" type="submit">保存草稿</button>
+                        <button class="btn btn-secondary" id="videoCancel" type="button">取消编辑</button>
+                        <span id="videoMsg" class="msg"></span>
+                    </div>
+                </form>
+            </div>
+
+            <div class="panel">
+                <div class="admin-section-title">
+                    <span>视频列表</span>
+                    <small id="videoCount"></small>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr><th>标题</th><th>分类</th><th>状态</th><th>首页推荐</th><th>发布时间</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="videoRows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="slotsSection" class="hidden">
+            <div class="panel">
+                <div class="admin-section-title">
+                    <span>收益明细</span>
+                    <button class="btn btn-secondary btn-small" id="refreshStats" type="button">刷新</button>
+                </div>
+                <div class="notice hidden" id="statsNote"></div>
+                <div class="stats-grid" style="margin-top:14px">
+                    <div class="stat-card"><div class="stat-label">曝光次数</div><div class="stat-value" id="statImpressions">-</div></div>
+                    <div class="stat-card"><div class="stat-label">点击次数</div><div class="stat-value" id="statClicks">-</div></div>
+                    <div class="stat-card"><div class="stat-label">媒体收入（元）</div><div class="stat-value" id="statIncome">-</div></div>
+                    <div class="stat-card"><div class="stat-label">平台服务费（元）</div><div class="stat-value" id="statCommission">-</div></div>
+                </div>
+                <p class="muted" id="revenueText" style="margin:0 0 6px"></p>
+                <div class="chart" id="chart"></div>
+            </div>
+
+            <div class="panel">
+                <div class="admin-section-title">
+                    <span>广告位</span>
+                    <small>广告位保存后会同步到广告平台</small>
+                </div>
+                <form id="slotForm" class="field-row">
+                    <div class="field">
+                        <label for="sName">广告位名称</label>
+                        <input id="sName" placeholder="例如：首页推荐位" required>
+                    </div>
+                    <div class="field">
+                        <label for="sId">广告位标识（可选）</label>
+                        <input id="sId" placeholder="不填则自动生成">
+                    </div>
+                    <div class="field">
+                        <label for="sPosition">位置代码（可选）</label>
+                        <input id="sPosition" placeholder="例如：video_home_feed">
+                    </div>
+                    <button class="btn btn-primary" type="submit">新增广告位</button>
+                </form>
+                <div id="slotMsg" class="msg"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                        <tr><th>广告位标识</th><th>名称</th><th>位置</th><th>状态</th><th>同步状态</th><th>操作</th></tr>
+                        </thead>
+                        <tbody id="slotRows"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    let videos = [];
+    let slots = [];
+    let statsLoaded = false;
+
+    function isPush(v) {
+        return v.push_home === 1 || v.push_home === true || v.push_home === '1';
+    }
+
+    function fmtMoney(value) {
+        const n = Number(value);
+        return Number.isFinite(n) ? n.toFixed(2) : '0.00';
+    }
+
+    function setSection(name) {
+        document.getElementById('videosSection').classList.toggle('hidden', name !== 'videos');
+        document.getElementById('slotsSection').classList.toggle('hidden', name !== 'slots');
+        document.getElementById('navVideos').classList.toggle('active', name === 'videos');
+        document.getElementById('navSlots').classList.toggle('active', name === 'slots');
+        document.getElementById('pageTitle').textContent = name === 'videos' ? '视频管理' : '广告位管理';
+        if (name === 'slots' && !statsLoaded) {
+            loadStats();
+        }
+    }
+
+    async function loadVideos() {
+        videos = await api('api/admin/videos');
+        renderVideos();
+    }
+
+    function renderVideos() {
+        document.getElementById('videoCount').textContent = '共 ' + videos.length + ' 个视频';
+        document.getElementById('videoRows').innerHTML = videos.map(v => {
+            const draft = v.status === 'DRAFT';
+            return '<tr>' +
+                '<td><b>' + esc(v.title) + '</b><div class="small muted">' + esc(v.video_id) + '</div></td>' +
+                '<td>' + esc(categoryName(v.content_category)) + '</td>' +
+                '<td><span class="badge ' + (draft ? 'badge-amber' : 'badge-green') + '">' + (draft ? '草稿' : '已发布') + '</span></td>' +
+                '<td>' + (isPush(v) ? '<span class="badge badge-blue">推荐中</span>' : '<span class="muted small">未推荐</span>') + '</td>' +
+                '<td class="small muted">' + esc(when(v.published_at) || '-') + '</td>' +
+                '<td class="nowrap">' +
+                (draft
+                    ? '<button class="btn btn-secondary btn-small" type="button" onclick="editVideo(\'' + esc(v.video_id) + '\')">编辑</button> '
+                    : '<button class="btn btn-secondary btn-small" type="button" disabled title="发布后不可编辑">编辑</button> ') +
+                (draft
+                    ? '<button class="btn btn-primary btn-small" type="button" onclick="publishVideo(\'' + esc(v.video_id) + '\')">发布</button> '
+                    : '') +
+                '<button class="btn btn-secondary btn-small" type="button" onclick="togglePush(\'' + esc(v.video_id) + '\')">' + (isPush(v) ? '取消推荐' : '推荐至首页') + '</button> ' +
+                '<button class="btn btn-danger btn-small" type="button" onclick="deleteVideo(\'' + esc(v.video_id) + '\')">删除</button>' +
+                '</td></tr>';
+        }).join('') || '<tr><td colspan="6" class="empty">暂无视频</td></tr>';
+    }
+
+    function resetVideoForm() {
+        document.getElementById('editId').value = '';
+        document.getElementById('vTitle').value = '';
+        document.getElementById('vCategory').value = 'SCIENCE';
+        document.getElementById('vSummary').value = '';
+        document.getElementById('vUrl').value = 'media/sample.mp4';
+        document.getElementById('vCover').value = '';
+        document.getElementById('vContent').value = '';
+        document.getElementById('vPush').checked = false;
+        document.getElementById('videoFormTitle').textContent = '新增视频';
+        document.getElementById('videoSave').textContent = '保存草稿';
+        showMsg(document.getElementById('videoMsg'), '');
+    }
+
+    function editVideo(id) {
+        const v = videos.find(item => item.video_id === id);
+        if (!v || v.status !== 'DRAFT') return;
+        document.getElementById('editId').value = v.video_id;
+        document.getElementById('vTitle').value = v.title || '';
+        document.getElementById('vCategory').value = v.content_category || 'SCIENCE';
+        document.getElementById('vSummary').value = v.summary || '';
+        document.getElementById('vUrl').value = v.video_url || '';
+        document.getElementById('vCover').value = v.cover_url || '';
+        document.getElementById('vContent').value = v.content || '';
+        document.getElementById('vPush').checked = isPush(v);
+        document.getElementById('videoFormTitle').textContent = '编辑草稿';
+        document.getElementById('videoSave').textContent = '保存修改';
+        showMsg(document.getElementById('videoMsg'), '');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function publishVideo(id) {
+        if (!confirm('发布后视频将不可再编辑，确认发布？')) return;
+        try {
+            await api('api/admin/videos/' + encodeURIComponent(id) + '/publish', { method: 'POST' });
+            await loadVideos();
+            showMsg(document.getElementById('videoMsg'), '视频已发布', true);
+        } catch (error) {
+            showMsg(document.getElementById('videoMsg'), error.message);
+        }
+    }
+
+    async function togglePush(id) {
+        const v = videos.find(item => item.video_id === id);
+        if (!v) return;
+        try {
+            await api('api/admin/videos/' + encodeURIComponent(id) + '/push-home', { method: 'POST', body: { push_home: !isPush(v) } });
+            await loadVideos();
+        } catch (error) {
+            showMsg(document.getElementById('videoMsg'), error.message);
+        }
+    }
+
+    async function deleteVideo(id) {
+        if (!confirm('删除视频会同时删除它的评论、收藏和历史记录，确认删除？')) return;
+        try {
+            await api('api/admin/videos/' + encodeURIComponent(id), { method: 'DELETE' });
+            await loadVideos();
+        } catch (error) {
+            showMsg(document.getElementById('videoMsg'), error.message);
+        }
+    }
+
+    document.getElementById('videoForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const id = document.getElementById('editId').value;
+        const body = {
+            title: document.getElementById('vTitle').value.trim(),
+            content_category: document.getElementById('vCategory').value,
+            summary: document.getElementById('vSummary').value.trim(),
+            video_url: document.getElementById('vUrl').value.trim(),
+            cover_url: document.getElementById('vCover').value.trim(),
+            content: document.getElementById('vContent').value.trim(),
+            push_home: document.getElementById('vPush').checked
+        };
+        const button = document.getElementById('videoSave');
+        button.disabled = true;
+        try {
+            if (id) {
+                await api('api/admin/videos/' + encodeURIComponent(id), { method: 'PUT', body });
+            } else {
+                await api('api/admin/videos', { method: 'POST', body });
+            }
+            resetVideoForm();
+            await loadVideos();
+            showMsg(document.getElementById('videoMsg'), id ? '草稿已更新' : '草稿已创建', true);
+        } catch (error) {
+            showMsg(document.getElementById('videoMsg'), error.message);
+        } finally {
+            button.disabled = false;
+        }
+    });
+    document.getElementById('videoCancel').addEventListener('click', resetVideoForm);
+
+    async function loadSlots() {
+        slots = await api('api/admin/slots');
+        renderSlots();
+    }
+
+    function renderSlots() {
+        document.getElementById('slotRows').innerHTML = slots.map(s => {
+            const enabled = s.status === 'ENABLED';
+            return '<tr>' +
+                '<td class="small">' + esc(s.slot_id) + '</td>' +
+                '<td>' + esc(s.slot_name) + '</td>' +
+                '<td class="small muted">' + esc(s.position_code || '-') + '</td>' +
+                '<td><span class="badge ' + (enabled ? 'badge-green' : 'badge-red') + '">' + (enabled ? '启用' : '停用') + '</span></td>' +
+                '<td><span class="badge ' + (s.sync_status === 'SYNCED' ? 'badge-green' : s.sync_status === 'FAILED' ? 'badge-red' : 'badge-amber') + '">' + esc(s.sync_status) + '</span></td>' +
+                '<td class="nowrap">' +
+                '<button class="btn btn-secondary btn-small" type="button" onclick="toggleSlot(\'' + esc(s.slot_id) + '\',\'' + (enabled ? 'DISABLED' : 'ENABLED') + '\')">' + (enabled ? '停用' : '启用') + '</button> ' +
+                '<button class="btn btn-primary btn-small" type="button" onclick="syncSlot(\'' + esc(s.slot_id) + '\')">同步</button> ' +
+                '<button class="btn btn-danger btn-small" type="button" onclick="deleteSlot(\'' + esc(s.slot_id) + '\')">删除</button>' +
+                '</td></tr>';
+        }).join('') || '<tr><td colspan="6" class="empty">暂无广告位</td></tr>';
+    }
+
+    async function toggleSlot(id, status) {
+        try {
+            await api('api/admin/slots/' + encodeURIComponent(id), { method: 'PUT', body: { status } });
+            await loadSlots();
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    }
+
+    async function syncSlot(id) {
+        try {
+            await api('api/admin/slots/' + encodeURIComponent(id) + '/sync', { method: 'POST' });
+            await loadSlots();
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    }
+
+    async function deleteSlot(id) {
+        if (!confirm('确认删除广告位 ' + id + '？')) return;
+        try {
+            await api('api/admin/slots/' + encodeURIComponent(id), { method: 'DELETE' });
+            await loadSlots();
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    }
+
+    document.getElementById('slotForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const body = {
+            slot_name: document.getElementById('sName').value.trim(),
+            slot_id: document.getElementById('sId').value.trim(),
+            position_code: document.getElementById('sPosition').value.trim()
+        };
+        try {
+            await api('api/admin/slots', { method: 'POST', body });
+            document.getElementById('sName').value = '';
+            document.getElementById('sId').value = '';
+            document.getElementById('sPosition').value = '';
+            showMsg(document.getElementById('slotMsg'), '广告位已创建', true);
+            await loadSlots();
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    });
+
+    async function loadStats() {
+        try {
+            const data = await api('api/admin/stats');
+            statsLoaded = true;
+            const impressions = Number(data.impressions || 0);
+            const clicks = Number(data.clicks || 0);
+            const gross = Number(data.gross || 0);
+            const income = Number(data.income || 0);
+            const commission = Number(data.commission || 0);
+            const slotsCount = Array.isArray(data.slots) ? data.slots.length : Number(data.slots || 0);
+            document.getElementById('statImpressions').textContent = impressions;
+            document.getElementById('statClicks').textContent = clicks;
+            document.getElementById('statIncome').textContent = fmtMoney(income);
+            document.getElementById('statCommission').textContent = fmtMoney(commission);
+            document.getElementById('revenueText').textContent =
+                '累计曝光 ' + impressions + ' 次，点击 ' + clicks + ' 次；广告总消费 ¥' + fmtMoney(gross)
+                + '，平台服务费 ¥' + fmtMoney(commission) + '，媒体收入 ¥' + fmtMoney(income)
+                + '。当前广告位 ' + slotsCount + ' 个。';
+            const note = document.getElementById('statsNote');
+            if (data.available === false) {
+                note.textContent = data.message || '广告平台收益数据暂不可用';
+                note.classList.remove('hidden');
+            } else {
+                note.classList.add('hidden');
+                note.textContent = '';
+            }
+            renderChart(data.trend);
+        } catch (error) {
+            document.getElementById('statsNote').textContent = '收益数据加载失败：' + error.message;
+            document.getElementById('statsNote').classList.remove('hidden');
+            document.getElementById('chart').innerHTML = '<div class="chart-empty">暂无数据</div>';
+        }
+    }
+
+    function renderChart(trend) {
+        const chart = document.getElementById('chart');
+        if (!Array.isArray(trend) || trend.length === 0) {
+            chart.innerHTML = '<div class="chart-empty">暂无近 7 天数据</div>';
+            return;
+        }
+        const rows = trend.slice(-7);
+        const values = rows.map(item => Number(item.income != null ? item.income : (item.media_income != null ? item.media_income : 0)));
+        const max = Math.max(...values, 0);
+        chart.innerHTML = rows.map((item, index) => {
+            const date = item.date || item.stat_date || item.day || '';
+            const value = Number.isFinite(values[index]) ? values[index] : 0;
+            const height = max > 0 ? Math.max(2, Math.round(value / max * 100)) : 2;
+            return '<div class="chart-col">' +
+                '<div class="chart-plot"><div class="chart-bar" style="height:' + height + '%" title="' + esc(date) + ' 收入 ¥' + esc(fmtMoney(value)) + '"></div></div>' +
+                '<div class="chart-date">' + esc(date) + '</div></div>';
+        }).join('');
+    }
+
+    document.getElementById('refreshStats').addEventListener('click', loadStats);
+    document.querySelectorAll('.admin-nav button').forEach(button => {
+        button.addEventListener('click', () => setSection(button.dataset.section));
+    });
+
+    async function init() {
+        const admin = await requireAdmin();
+        document.getElementById('adminName').textContent = admin.name || '视频管家';
+        document.getElementById('adminNameTop').textContent = admin.name || '视频管家';
+        if (admin.publisherUrl) {
+            document.getElementById('publisherLink').href = admin.publisherUrl;
+        }
+        await Promise.all([loadVideos(), loadSlots()]);
+        setSection('videos');
+    }
+
+    init().catch(error => {
+        document.getElementById('videoRows').innerHTML = '<tr><td colspan="6" class="empty">' + esc(error.message) + '</td></tr>';
+    });
+</script>
+</body>
+</html>

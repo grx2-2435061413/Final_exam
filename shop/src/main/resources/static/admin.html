@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商家后台 · 简购商城</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="admin.html">简购商城 · 商家后台</a>
+        <div class="nav"></div>
+        <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出登录</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="admin-shell">
+        <aside class="sidebar">
+            <button class="side-tab active" data-tab="products" type="button">商品管理</button>
+            <button class="side-tab" data-tab="orders" type="button">订单管理</button>
+            <button class="side-tab" data-tab="ads" type="button">广告管理</button>
+            <a class="side-link" id="adhubLink" href="#" target="_blank" rel="noopener">广告平台广告主账户 ↗</a>
+        </aside>
+        <main>
+            <section class="admin-section active" id="section-products">
+                <div class="panel">
+                    <h2 class="panel-title">商品管理 <small>新增、编辑、上架与下架</small></h2>
+                    <div class="split">
+                        <div>
+                            <input id="editId" type="hidden">
+                            <div class="toolbar">
+                                <input id="productName" placeholder="商品名称" style="flex:1;min-width:180px">
+                                <select id="productCategory"></select>
+                            </div>
+                            <div class="toolbar">
+                                <input id="productPrice" type="number" min="0" step="0.01" placeholder="价格" style="width:120px">
+                                <input id="productStock" type="number" min="0" placeholder="库存" style="width:110px">
+                                <input id="productImage" placeholder="图片 URL（选填）" style="flex:1;min-width:220px">
+                            </div>
+                            <div class="field"><label>商品描述</label><textarea id="productDescription" placeholder="介绍商品卖点与规格"></textarea></div>
+                            <div class="toolbar" style="margin-bottom:0">
+                                <button class="btn btn-primary" id="saveProductBtn" type="button">保存商品</button>
+                                <button class="btn btn-secondary" id="cancelProductBtn" type="button">取消编辑</button>
+                                <span id="productMsg" class="msg" style="margin:0"></span>
+                            </div>
+                        </div>
+                        <div class="notice">商品图片地址可选，留空时前台显示类目占位图。商品类目用于前台筛选。</div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h2 class="panel-title">商品列表 <small id="productSummary"></small></h2>
+                    <div class="table-wrap"><table><thead><tr><th>商品</th><th>类目</th><th>价格</th><th>库存</th><th>状态</th><th>操作</th></tr></thead><tbody id="productRows"></tbody></table></div>
+                </div>
+            </section>
+
+            <section class="admin-section" id="section-orders">
+                <div class="panel">
+                    <h2 class="panel-title">订单管理 <small>按日期和用户手机号查询，可对已支付订单发货</small></h2>
+                    <div class="filter-bar">
+                        <label style="margin:0">开始日期</label><input id="orderStart" type="date">
+                        <label style="margin:0">结束日期</label><input id="orderEnd" type="date">
+                        <input id="orderPhone" placeholder="用户手机号" style="min-width:150px">
+                        <button class="btn btn-primary" id="orderSearchBtn" type="button">查询</button>
+                        <button class="btn btn-secondary" id="orderResetBtn" type="button">重置</button>
+                    </div>
+                    <div class="table-wrap"><table><thead><tr><th>订单号</th><th>用户手机号</th><th>商品</th><th>金额</th><th>收货信息</th><th>状态</th><th>下单时间</th><th>操作</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+                </div>
+            </section>
+
+            <section class="admin-section" id="section-ads">
+                <div class="panel">
+                    <h2 class="panel-title">用户浏览与点击 <small>按本商城用户行为统计</small></h2>
+                    <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+                        <div class="stat"><div class="label">今日商品浏览</div><div class="value" id="todayViews">-</div></div>
+                        <div class="stat"><div class="label">今日商品点击</div><div class="value" id="todayClicks">-</div></div>
+                        <div class="stat"><div class="label">今日搜索</div><div class="value" id="todaySearch">-</div></div>
+                    </div>
+                    <div id="trendChart" class="chart-box"></div>
+                    <div class="legend"><span><i style="background:#2563eb"></i>浏览</span><span><i style="background:#f59e0b"></i>点击</span></div>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title">广告投放数据 <small>来自广告平台</small></h2>
+                    <div class="stats-6">
+                        <div class="stat"><div class="label">广告总数</div><div class="value" id="adTotal">-</div></div>
+                        <div class="stat"><div class="label">待审核</div><div class="value" id="adPending">-</div></div>
+                        <div class="stat"><div class="label">投放中</div><div class="value" id="adServing">-</div></div>
+                        <div class="stat"><div class="label">曝光 / 点击</div><div class="value" id="adEvents" style="font-size:18px">-</div></div>
+                        <div class="stat"><div class="label">广告花费</div><div class="value" id="adSpend" style="font-size:18px">-</div></div>
+                        <div class="stat"><div class="label">总预算</div><div class="value" id="adBudget" style="font-size:18px">-</div></div>
+                    </div>
+                    <div class="toolbar" style="margin-bottom:0">
+                        <a class="btn btn-secondary" id="adhubLink2" href="#" target="_blank" rel="noopener">打开广告平台广告主账户 ↗</a>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title">创建广告 <small>落地页只能选择本商城的商品详情页</small></h2>
+                    <div class="toolbar">
+                        <input id="adName" placeholder="广告名称（内部使用）" style="flex:1;min-width:160px">
+                        <input id="adTitle" placeholder="广告标题" style="flex:1;min-width:160px">
+                    </div>
+                    <div class="field"><label>广告描述</label><textarea id="adDescription" placeholder="用一句话说明商品卖点"></textarea></div>
+                    <div class="toolbar">
+                        <select id="adProduct" style="min-width:180px"></select>
+                        <input id="adLanding" readonly placeholder="商品落地页" style="flex:1;min-width:260px">
+                        <input id="adImage" placeholder="图片 URL（选填）" style="flex:1;min-width:200px">
+                    </div>
+                    <div class="toolbar">
+                        <select id="adCategory"></select>
+                        <select id="adBilling"><option value="CPC">CPC 按点击</option><option value="CPM">CPM 千次曝光</option></select>
+                        <input id="adBid" type="number" min="0" step="0.01" placeholder="出价" style="width:100px">
+                        <input id="adBudgetTotal" type="number" min="0" step="0.01" placeholder="总预算" style="width:120px">
+                        <input id="adBudgetDaily" type="number" min="0" step="0.01" placeholder="日预算" style="width:120px">
+                    </div>
+                    <div class="toolbar">
+                        <label style="margin:0">开始</label><input id="adStart" type="datetime-local">
+                        <label style="margin:0">结束</label><input id="adEnd" type="datetime-local">
+                    </div>
+                    <div class="toolbar" style="margin-bottom:0">
+                        <button class="btn btn-secondary" id="adSaveBtn" type="button">保存草稿</button>
+                        <button class="btn btn-primary" id="adSubmitBtn" type="button">提交审核</button>
+                        <button class="btn btn-secondary" id="adCancelBtn" type="button">重置</button>
+                        <span id="adMsg" class="msg" style="margin:0"></span>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2 class="panel-title">我的广告 <small>创建、提交审核、暂停与恢复</small></h2>
+                    <div class="table-wrap"><table><thead><tr><th>广告</th><th>状态</th><th>定向 / 计费</th><th>预算</th><th>消费</th><th>投放时间</th><th>操作</th></tr></thead><tbody id="adRows"></tbody></table></div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let products = [];
+    let ads = [];
+    let config = null;
+    const adStatusNames = { DRAFT: '草稿', PENDING: '待审核', REJECTED: '已驳回', APPROVED: '已通过', SERVING: '投放中', PAUSED: '已暂停', ENDED: '已结束', NOT_STARTED: '未开始', BUDGET_EXHAUSTED: '预算耗尽' };
+    const adStatusClass = { DRAFT: 'badge', PENDING: 'badge-amber', REJECTED: 'badge-red', APPROVED: 'badge-blue', SERVING: 'badge-green', PAUSED: 'badge-amber', ENDED: 'badge', NOT_STARTED: 'badge', BUDGET_EXHAUSTED: 'badge-red' };
+
+    async function init() {
+        const me = await requireAdmin();
+        document.getElementById('adminName').textContent = me.name || '商家';
+        document.getElementById('productCategory').innerHTML = categoryOptions('');
+        document.getElementById('adCategory').innerHTML = categoryOptions('');
+        bindTabs();
+        try {
+            config = await api('api/admin/config');
+            const adhubUrl = config.adhub_base_url + '/index.html?account=advertiser';
+            document.getElementById('adhubLink').href = adhubUrl;
+            document.getElementById('adhubLink2').href = adhubUrl;
+        } catch (error) { /* 广告链接在配置加载失败时保持不可用 */ }
+        setDefaultAdTimes();
+        await Promise.all([
+            loadProducts().catch(error => showMsg(document.getElementById('productMsg'), error.message)),
+            loadOrders().catch(error => { document.getElementById('orderRows').innerHTML = '<tr><td colspan="8" class="empty">' + esc(error.message) + '</td></tr>'; }),
+            loadBehaviorStats().catch(error => { document.getElementById('trendChart').innerHTML = '<div class="empty">' + esc(error.message) + '</div>'; }),
+            loadAds().catch(error => { document.getElementById('adRows').innerHTML = '<tr><td colspan="7" class="empty">' + esc(error.message) + '</td></tr>'; })
+        ]);
+    }
+
+    function bindTabs() {
+        document.querySelectorAll('.side-tab').forEach(btn => {
+            btn.onclick = () => {
+                document.querySelectorAll('.side-tab').forEach(b => b.classList.toggle('active', b === btn));
+                document.querySelectorAll('.admin-section').forEach(section => section.classList.toggle('active', section.id === 'section-' + btn.dataset.tab));
+            };
+        });
+    }
+
+    // ---------------------------------------------------------------- products
+    async function loadProducts() {
+        products = await api('api/admin/products');
+        renderProducts();
+        renderAdProductOptions();
+        document.getElementById('productSummary').textContent = '共 ' + products.length + ' 件商品，在售 ' + products.filter(p => p.status === 'ON_SALE').length + ' 件';
+    }
+
+    function renderProducts() {
+        document.getElementById('productRows').innerHTML = products.map(p =>
+            '<tr><td><div style="display:flex;gap:10px;align-items:center">' +
+            '<span class="thumb">' + (p.image_url ? '<img src="' + esc(p.image_url) + '" alt="">' : esc(categoryName(p.category_code).slice(0, 2))) + '</span>' +
+            '<div><b>' + esc(p.name) + '</b><div class="muted small">' + esc(p.product_id) + '</div></div></div></td>' +
+            '<td>' + esc(categoryName(p.category_code)) + '</td><td>¥' + money(p.price) + '</td><td>' + esc(p.stock) + '</td>' +
+            '<td><span class="badge ' + (p.status === 'ON_SALE' ? 'badge-green' : 'badge-red') + '">' + (p.status === 'ON_SALE' ? '在售' : '已下架') + '</span></td>' +
+            '<td class="nowrap"><button class="btn btn-secondary btn-small" type="button" onclick="editProduct(\'' + esc(p.product_id) + '\')">编辑</button> ' +
+            '<button class="btn btn-secondary btn-small" type="button" onclick="toggleProduct(\'' + esc(p.product_id) + '\')">' + (p.status === 'ON_SALE' ? '下架' : '上架') + '</button></td></tr>').join('');
+    }
+
+    function resetProductForm() {
+        document.getElementById('editId').value = '';
+        ['productName', 'productPrice', 'productStock', 'productImage', 'productDescription'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('productCategory').value = 'FASHION';
+        document.getElementById('saveProductBtn').textContent = '保存商品';
+        document.getElementById('productMsg').textContent = '';
+    }
+
+    function editProduct(id) {
+        const p = products.find(item => item.product_id === id);
+        if (!p) return;
+        document.getElementById('editId').value = p.product_id;
+        document.getElementById('productName').value = p.name;
+        document.getElementById('productCategory').value = p.category_code;
+        document.getElementById('productPrice').value = p.price;
+        document.getElementById('productStock').value = p.stock;
+        document.getElementById('productImage').value = p.image_url || '';
+        document.getElementById('productDescription').value = p.description || '';
+        document.getElementById('saveProductBtn').textContent = '更新商品';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function saveProduct() {
+        const msg = document.getElementById('productMsg');
+        const body = {
+            name: document.getElementById('productName').value.trim(),
+            category_code: document.getElementById('productCategory').value,
+            price: document.getElementById('productPrice').value,
+            stock: document.getElementById('productStock').value,
+            image_url: document.getElementById('productImage').value.trim(),
+            description: document.getElementById('productDescription').value.trim()
+        };
+        const id = document.getElementById('editId').value;
+        const btn = document.getElementById('saveProductBtn');
+        btn.disabled = true;
+        try {
+            if (id) await api('api/admin/products/' + encodeURIComponent(id), { method: 'PUT', body });
+            else await api('api/admin/products', { method: 'POST', body });
+            resetProductForm();
+            await loadProducts();
+            showMsg(msg, id ? '商品已更新' : '商品已创建', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    async function toggleProduct(id) {
+        const p = products.find(item => item.product_id === id);
+        if (!p) return;
+        try {
+            await api('api/admin/products/' + encodeURIComponent(id), { method: 'PUT', body: { status: p.status === 'ON_SALE' ? 'OFF_SHELF' : 'ON_SALE' } });
+            await loadProducts();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // ---------------------------------------------------------------- orders
+    async function loadOrders() {
+        const params = new URLSearchParams();
+        const start = document.getElementById('orderStart').value;
+        const end = document.getElementById('orderEnd').value;
+        const phone = document.getElementById('orderPhone').value.trim();
+        if (start) params.set('start', start);
+        if (end) params.set('end', end);
+        if (phone) params.set('phone', phone);
+        const orders = await api('api/admin/orders' + (params.toString() ? '?' + params.toString() : ''));
+        renderOrders(orders);
+    }
+
+    function renderOrders(orders) {
+        document.getElementById('orderRows').innerHTML = orders.map(o =>
+            '<tr><td class="small">' + esc(o.order_id) + '</td><td class="small">' + esc(o.uid) + '</td>' +
+            '<td>' + (o.items || []).map(i => '<div>' + esc(i.product_name_snapshot) + ' <span class="muted small">¥' + money(i.unit_price) + ' × ' + esc(i.quantity) + '</span></div>').join('') + '</td>' +
+            '<td>¥' + money(o.total_amount) + '</td>' +
+            '<td>' + esc(o.receiver_name) + ' ' + esc(o.receiver_phone) + '<div class="muted small">' + esc(o.receiver_address) + '</div></td>' +
+            '<td><span class="badge ' + orderStatusClass(o.status) + '">' + orderStatusName(o.status) + '</span></td>' +
+            '<td class="small muted">' + esc(when(o.created_at)) + '</td>' +
+            '<td class="nowrap">' + (o.status === 'PAID' ? '<button class="btn btn-primary btn-small" type="button" onclick="shipOrder(\'' + esc(o.order_id) + '\')">发货</button>' : '<span class="muted small">' + (o.shipped_at ? '已发货<br>' + esc(when(o.shipped_at)) : '-') + '</span>') + '</td></tr>').join('')
+            || '<tr><td colspan="8" class="empty">暂无符合条件的订单</td></tr>';
+    }
+
+    async function shipOrder(orderId) {
+        if (!confirm('确认为该订单发货？')) return;
+        try {
+            await api('api/admin/orders/' + encodeURIComponent(orderId) + '/ship', { method: 'POST' });
+            await loadOrders();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    // ---------------------------------------------------------------- behavior chart
+    async function loadBehaviorStats() {
+        const stats = await api('api/admin/behavior-stats');
+        document.getElementById('todayViews').textContent = stats.today_views;
+        document.getElementById('todayClicks').textContent = stats.today_clicks;
+        document.getElementById('todaySearch').textContent = stats.today_search;
+        renderTrendChart(stats.trend || []);
+    }
+
+    function renderTrendChart(trend) {
+        const box = document.getElementById('trendChart');
+        if (!trend.length) {
+            box.innerHTML = '<div class="empty">暂无浏览数据</div>';
+            return;
+        }
+        const W = 660, H = 250, left = 42, right = 14, top = 18, bottom = 36;
+        const plotW = W - left - right, plotH = H - top - bottom;
+        const max = Math.max(1, ...trend.map(d => Math.max(Number(d.views), Number(d.clicks))));
+        const group = plotW / trend.length;
+        const barW = Math.min(20, group * 0.28);
+        let svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="最近七天商品浏览与点击趋势">';
+        for (let g = 0; g <= 4; g++) {
+            const y = top + plotH - plotH * g / 4;
+            const value = Math.round(max * g / 4);
+            svg += '<line x1="' + left + '" y1="' + y + '" x2="' + (W - right) + '" y2="' + y + '" stroke="#e2e8f0" stroke-width="1"/>';
+            svg += '<text x="' + (left - 6) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#64748b">' + value + '</text>';
+        }
+        trend.forEach((day, index) => {
+            const center = left + group * index + group / 2;
+            const views = Number(day.views || 0);
+            const clicks = Number(day.clicks || 0);
+            const vh = plotH * views / max;
+            const ch = plotH * clicks / max;
+            svg += '<rect x="' + (center - barW - 2) + '" y="' + (top + plotH - vh) + '" width="' + barW + '" height="' + Math.max(0, vh) + '" rx="3" fill="#2563eb"/>';
+            svg += '<rect x="' + (center + 2) + '" y="' + (top + plotH - ch) + '" width="' + barW + '" height="' + Math.max(0, ch) + '" rx="3" fill="#f59e0b"/>';
+            svg += '<text x="' + center + '" y="' + (H - 13) + '" text-anchor="middle" font-size="11" fill="#64748b">' + esc(String(day.date || '').slice(5)) + '</text>';
+        });
+        svg += '</svg>';
+        box.innerHTML = svg;
+    }
+
+    // ---------------------------------------------------------------- ads
+    async function loadAds() {
+        const [adsResponse, stats] = await Promise.all([api('api/admin/ads'), api('api/admin/ad-stats')]);
+        ads = Array.isArray(adsResponse) ? adsResponse : (adsResponse.ads || []);
+        document.getElementById('adTotal').textContent = stats.ad_total != null ? stats.ad_total : '-';
+        document.getElementById('adPending').textContent = stats.ad_pending != null ? stats.ad_pending : '-';
+        document.getElementById('adServing').textContent = stats.ad_serving != null ? stats.ad_serving : '-';
+        document.getElementById('adEvents').textContent = (stats.impressions != null ? stats.impressions : '-') + ' / ' + (stats.clicks != null ? stats.clicks : '-');
+        document.getElementById('adSpend').textContent = stats.spend != null ? '¥' + money(stats.spend) : '-';
+        document.getElementById('adBudget').textContent = stats.total_budget != null ? '¥' + money(stats.total_budget) : '-';
+        renderAds();
+    }
+
+    function renderAdProductOptions() {
+        const select = document.getElementById('adProduct');
+        if (!select) return;
+        const current = select.value;
+        const options = products.filter(p => p.status === 'ON_SALE');
+        select.innerHTML = options.map(p => '<option value="' + esc(p.product_id) + '">' + esc(p.name) + '</option>').join('');
+        if (current && options.some(p => p.product_id === current)) select.value = current;
+        onAdProductChange();
+    }
+
+    function onAdProductChange() {
+        const select = document.getElementById('adProduct');
+        const p = products.find(item => item.product_id === select.value);
+        if (!p) return;
+        document.getElementById('adLanding').value = config ? config.shop_base_url + '/product.html?id=' + p.product_id : '';
+        if (document.getElementById('adCategory').querySelector('option[value="' + p.category_code + '"]')) {
+            document.getElementById('adCategory').value = p.category_code;
+        }
+    }
+
+    function renderAds() {
+        document.getElementById('adRows').innerHTML = ads.map(a =>
+            '<tr><td><b>' + esc(a.title) + '</b><div class="small muted">' + esc(a.ad_name) + (a.reject_reason ? '<div style="color:#b91c1c">驳回：' + esc(a.reject_reason) + '</div>' : '') + '</div></td>' +
+            '<td><span class="badge ' + (adStatusClass[a.effective_status || a.audit_status] || '') + '">' + esc(adStatusNames[a.effective_status || a.audit_status] || a.effective_status || a.audit_status) + '</span></td>' +
+            '<td>' + esc(categoryName(a.target_category_code)) + '<div class="small muted">' + esc(a.billing_mode) + ' ¥' + money(a.bid) + '</div></td>' +
+            '<td>总 ¥' + money(a.budget_total) + '<div class="small muted">日 ¥' + money(a.budget_daily) + '</div></td>' +
+            '<td>¥' + money(a.spent_total || 0) + '<div class="small muted">今日 ¥' + money(a.spent_today || 0) + '</div></td>' +
+            '<td class="small">' + esc(when(a.start_time)) + '<br>至 ' + esc(when(a.end_time)) + '</td>' +
+            '<td class="nowrap">' + adActionButtons(a) + '</td></tr>').join('')
+            || '<tr><td colspan="7" class="empty">还没有广告，先创建一条吧</td></tr>';
+    }
+
+    function adActionButtons(a) {
+        const audit = a.audit_status || a.effective_status;
+        let html = '';
+        if (audit === 'DRAFT' || audit === 'REJECTED') {
+            html += '<button class="btn btn-primary btn-small" type="button" onclick="submitAd(\'' + esc(a.ad_id) + '\')">提交审核</button>';
+        }
+        if (audit === 'APPROVED') {
+            const paused = Number(a.paused) === 1 || a.effective_status === 'PAUSED';
+            html += '<button class="btn btn-secondary btn-small" type="button" onclick="pauseAd(\'' + esc(a.ad_id) + '\',' + (paused ? 'false' : 'true') + ')">' + (paused ? '恢复投放' : '暂停投放') + '</button>';
+        }
+        return html || '<span class="muted small">-</span>';
+    }
+
+    async function submitAd(id) {
+        try {
+            await api('api/admin/ads/' + encodeURIComponent(id) + '/submit', { method: 'POST' });
+            await loadAds();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    async function pauseAd(id, paused) {
+        try {
+            await api('api/admin/ads/' + encodeURIComponent(id) + '/pause', { method: 'POST', body: { paused } });
+            await loadAds();
+        } catch (error) {
+            alert(error.message);
+        }
+    }
+
+    function pad(n) { return String(n).padStart(2, '0'); }
+    function localInput(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+    function setDefaultAdTimes() {
+        const now = new Date();
+        const end = new Date(now.getTime() + 30 * 86400000);
+        document.getElementById('adStart').value = localInput(now);
+        document.getElementById('adEnd').value = localInput(end);
+    }
+
+    function resetAdForm() {
+        ['adName', 'adTitle', 'adDescription', 'adImage', 'adBid', 'adBudgetTotal', 'adBudgetDaily'].forEach(id => document.getElementById(id).value = '');
+        document.getElementById('adBilling').value = 'CPC';
+        setDefaultAdTimes();
+        document.getElementById('adMsg').textContent = '';
+        onAdProductChange();
+    }
+
+    async function saveAd(submit) {
+        const msg = document.getElementById('adMsg');
+        const body = {
+            ad_name: document.getElementById('adName').value.trim(),
+            title: document.getElementById('adTitle').value.trim(),
+            description: document.getElementById('adDescription').value.trim(),
+            image_url: document.getElementById('adImage').value.trim(),
+            landing_url: document.getElementById('adLanding').value.trim(),
+            target_category_code: document.getElementById('adCategory').value,
+            billing_mode: document.getElementById('adBilling').value,
+            bid: Number(document.getElementById('adBid').value),
+            budget_total: Number(document.getElementById('adBudgetTotal').value),
+            budget_daily: Number(document.getElementById('adBudgetDaily').value),
+            start_time: document.getElementById('adStart').value,
+            end_time: document.getElementById('adEnd').value,
+            submit: submit
+        };
+        try {
+            await api('api/admin/ads', { method: 'POST', body });
+            resetAdForm();
+            await loadAds();
+            showMsg(msg, submit ? '广告已提交审核' : '草稿已保存', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        }
+    }
+
+    document.getElementById('saveProductBtn').onclick = saveProduct;
+    document.getElementById('cancelProductBtn').onclick = resetProductForm;
+    document.getElementById('orderSearchBtn').onclick = () => loadOrders().catch(error => alert(error.message));
+    document.getElementById('orderResetBtn').onclick = () => {
+        document.getElementById('orderStart').value = '';
+        document.getElementById('orderEnd').value = '';
+        document.getElementById('orderPhone').value = '';
+        loadOrders().catch(error => alert(error.message));
+    };
+    document.getElementById('adProduct').onchange = onAdProductChange;
+    document.getElementById('adSaveBtn').onclick = () => saveAd(false);
+    document.getElementById('adSubmitBtn').onclick = () => saveAd(true);
+    document.getElementById('adCancelBtn').onclick = resetAdForm;
+
+    init().catch(() => {});
+</script>
+</body>
+</html>

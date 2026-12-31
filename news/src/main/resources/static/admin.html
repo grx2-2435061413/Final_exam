@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新闻管家后台 · 今日资讯</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="admin-brand">今日资讯<small>新闻管家后台</small></div>
+        <nav class="admin-nav">
+            <button type="button" id="navNews" class="active" data-tab="news">新闻管理</button>
+            <button type="button" id="navAds" data-tab="ads">广告位管理</button>
+        </nav>
+        <div class="admin-sidebar-spacer"></div>
+        <a class="admin-side-link" id="adhubLink" href="#" target="_blank" rel="noopener">广告平台 · 发布者中心 ↗</a>
+    </aside>
+
+    <div class="admin-main">
+        <header class="admin-top">
+            <h1 id="pageTitle">新闻管理</h1>
+            <div class="userbox">
+                <span class="user-name" id="adminName"></span>
+                <button class="link-btn" type="button" onclick="adminLogout()">退出</button>
+            </div>
+        </header>
+
+        <main class="admin-content">
+            <section class="admin-panel active" id="panelNews">
+                <div class="admin-card">
+                    <h2 class="admin-card-title">新增 / 编辑新闻 <small>草稿可以继续修改，发布后不能再编辑</small></h2>
+                    <form id="articleForm" novalidate>
+                        <input type="hidden" id="editId">
+                        <div class="form-grid">
+                            <div class="field full">
+                                <label for="articleTitle">标题</label>
+                                <input id="articleTitle" maxlength="150" placeholder="请输入新闻标题">
+                            </div>
+                            <div class="field">
+                                <label for="articleCategory">分类</label>
+                                <select id="articleCategory"></select>
+                            </div>
+                            <div class="field">
+                                <label>首页推送</label>
+                                <label class="check-label" style="height:41px"><input id="pushHome" type="checkbox"> 推送至首页</label>
+                            </div>
+                            <div class="field full">
+                                <label for="articleSummary">摘要</label>
+                                <input id="articleSummary" maxlength="500" placeholder="一句话概括新闻内容">
+                            </div>
+                            <div class="field full">
+                                <label for="articleCover">封面图片地址（可选）</label>
+                                <input id="articleCover" maxlength="500" placeholder="https://…（不填写则显示纯文字新闻）">
+                            </div>
+                            <div class="field full">
+                                <label for="articleContent">正文</label>
+                                <textarea id="articleContent" class="article-content" style="min-height:190px" placeholder="请输入新闻正文，可使用空行分段"></textarea>
+                                <div class="toolbar" style="margin:9px 0 0">
+                                    <input id="wordFile" type="file" accept=".docx" style="width:auto;max-width:260px">
+                                    <button class="btn btn-secondary btn-small" id="importWordBtn" type="button">从 Word 导入正文</button>
+                                    <span class="muted small">支持 .docx，导入后将替换上方正文</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="toolbar" style="margin-bottom:0">
+                            <button class="btn btn-primary" id="saveArticleBtn" type="submit">保存草稿</button>
+                            <button class="btn btn-secondary" id="cancelEditBtn" type="button">取消编辑</button>
+                            <span id="articleMsg" class="msg" style="margin:0"></span>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="admin-card">
+                    <h2 class="admin-card-title">新闻列表 <small id="articleSummaryText"></small></h2>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>新闻</th><th>分类</th><th>状态</th><th>首页</th><th>评论/收藏</th><th>发布时间</th><th>操作</th></tr></thead>
+                            <tbody id="articleRows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <section class="admin-panel" id="panelAds">
+                <div class="admin-card">
+                    <h2 class="admin-card-title">收入明细 <small>近 7 天数据来自广告平台</small>
+                        <button class="btn btn-secondary btn-small" id="refreshRevenueBtn" type="button">刷新数据</button>
+                    </h2>
+                    <div id="revenueError" class="msg"></div>
+                    <div class="revenue-grid" id="revenueGrid">
+                        <div class="stat-card"><div class="label">展现量</div><div class="value">-</div></div>
+                        <div class="stat-card"><div class="label">点击量</div><div class="value">-</div></div>
+                        <div class="stat-card"><div class="label">总收入（元）</div><div class="value money">-</div></div>
+                        <div class="stat-card"><div class="label">平台服务费（元）</div><div class="value">-</div></div>
+                        <div class="stat-card"><div class="label">媒体收入（元）</div><div class="value money">-</div></div>
+                    </div>
+                    <p class="revenue-note" id="revenueNote">正在读取广告平台数据…</p>
+                    <div class="chart-wrap">
+                        <div class="chart-legend"><span><i class="legend-dot" style="background:#1d4ed8"></i>近 7 天媒体收入（元）</span></div>
+                        <div id="revenueChart"></div>
+                    </div>
+                    <div class="table-wrap trend-table">
+                        <table>
+                            <thead><tr><th>日期</th><th>展现量</th><th>点击量</th><th>总收入（元）</th><th>媒体收入（元）</th></tr></thead>
+                            <tbody id="trendRows"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="admin-card">
+                    <h2 class="admin-card-title">广告位设置 <small>保存后会同步到广告平台，同步失败将自动重试</small></h2>
+                    <form id="slotForm" class="toolbar" novalidate>
+                        <input id="slotName" class="grow" maxlength="100" placeholder="广告位名称">
+                        <input id="slotPosition" maxlength="50" placeholder="位置代码，如 news_home_top">
+                        <input id="slotWidth" type="number" min="1" placeholder="宽" style="width:76px">
+                        <input id="slotHeight" type="number" min="1" placeholder="高" style="width:76px">
+                        <button class="btn btn-primary" type="submit">新增广告位</button>
+                        <span id="slotMsg" class="msg" style="margin:0"></span>
+                    </form>
+                    <div class="table-wrap">
+                        <table>
+                            <thead><tr><th>广告位名称</th><th>广告位 ID</th><th>位置代码</th><th>状态</th><th>同步状态</th><th>操作</th></tr></thead>
+                            <tbody id="slotRows"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+</div>
+
+<script src="assets/app.js"></script>
+<script>
+    let articles = [];
+    let slots = [];
+    let revenueData = null;
+
+    function switchTab(tab) {
+        const isAds = tab === 'ads';
+        document.getElementById('navNews').classList.toggle('active', !isAds);
+        document.getElementById('navAds').classList.toggle('active', isAds);
+        document.getElementById('panelNews').classList.toggle('active', !isAds);
+        document.getElementById('panelAds').classList.toggle('active', isAds);
+        document.getElementById('pageTitle').textContent = isAds ? '广告位管理' : '新闻管理';
+        if (isAds) loadRevenue();
+    }
+
+    function renderArticleFormCategories() {
+        document.getElementById('articleCategory').innerHTML = NEWS_CATEGORIES
+            .filter(item => item.code !== 'HOME')
+            .map(item => '<option value="' + item.code + '">' + item.name + '</option>')
+            .join('');
+    }
+
+    function resetArticleForm() {
+        document.getElementById('editId').value = '';
+        document.getElementById('articleTitle').value = '';
+        document.getElementById('articleSummary').value = '';
+        document.getElementById('articleCover').value = '';
+        document.getElementById('articleContent').value = '';
+        document.getElementById('articleCategory').value = 'TECH';
+        document.getElementById('pushHome').checked = false;
+        document.getElementById('wordFile').value = '';
+        document.getElementById('saveArticleBtn').textContent = '保存草稿';
+        document.getElementById('articleMsg').textContent = '';
+        document.getElementById('articleMsg').classList.remove('ok');
+    }
+
+    function editArticle(id) {
+        const article = articles.find(item => item.article_id === id);
+        if (!article) return;
+        if (article.status !== 'DRAFT') {
+            showMsg(document.getElementById('articleMsg'), '已发布的新闻不能再编辑');
+            return;
+        }
+        document.getElementById('editId').value = article.article_id;
+        document.getElementById('articleTitle').value = article.title || '';
+        document.getElementById('articleSummary').value = article.summary || '';
+        document.getElementById('articleCover').value = article.cover_url || '';
+        document.getElementById('articleContent').value = article.content || '';
+        document.getElementById('articleCategory').value = article.content_category || 'TECH';
+        document.getElementById('pushHome').checked = Number(article.push_home) === 1;
+        document.getElementById('saveArticleBtn').textContent = '更新草稿';
+        showMsg(document.getElementById('articleMsg'), '正在编辑《' + article.title + '》', true);
+        document.getElementById('articleForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderArticles() {
+        const published = articles.filter(item => item.status === 'PUBLISHED').length;
+        const drafts = articles.filter(item => item.status === 'DRAFT').length;
+        document.getElementById('articleSummaryText').textContent = '共 ' + articles.length + ' 篇，已发布 ' + published + ' 篇，草稿 ' + drafts + ' 篇';
+        const rows = articles.map(article => {
+            const draft = article.status === 'DRAFT';
+            const status = article.status === 'PUBLISHED' ? '<span class="badge badge-green">已发布</span>'
+                : article.status === 'DRAFT' ? '<span class="badge badge-amber">草稿</span>'
+                : '<span class="badge badge-gray">' + esc(article.status) + '</span>';
+            const home = Number(article.push_home) === 1 ? '<span class="badge badge-blue">已推送</span>' : '<span class="muted">-</span>';
+            const actions = [
+                draft ? '<button class="btn btn-secondary btn-small" type="button" data-action="edit" data-id="' + esc(article.article_id) + '">编辑</button>' : '',
+                draft ? '<button class="btn btn-primary btn-small" type="button" data-action="publish" data-id="' + esc(article.article_id) + '">发布</button>' : '',
+                '<button class="btn btn-danger btn-small" type="button" data-action="delete" data-id="' + esc(article.article_id) + '">删除</button>'
+            ].join(' ');
+            return '<tr>' +
+                '<td class="cell-title"><b>' + esc(article.title) + '</b><small>' + esc(article.article_id) + '</small></td>' +
+                '<td>' + esc(newsCategoryName(article.content_category)) + '</td>' +
+                '<td>' + status + '</td>' +
+                '<td>' + home + '</td>' +
+                '<td>' + Number(article.comment_count || 0) + ' / ' + Number(article.favorite_count || 0) + '</td>' +
+                '<td class="small muted">' + esc(when(article.published_at)) + '</td>' +
+                '<td><div class="table-actions">' + actions + '</div></td>' +
+                '</tr>';
+        }).join('');
+        document.getElementById('articleRows').innerHTML = rows || '<tr><td colspan="7" class="empty">暂无新闻</td></tr>';
+        document.querySelectorAll('#articleRows [data-action]').forEach(button => {
+            button.onclick = () => {
+                const id = button.dataset.id;
+                const action = button.dataset.action;
+                if (action === 'edit') editArticle(id);
+                else if (action === 'publish') publishArticle(id);
+                else if (action === 'delete') deleteArticle(id);
+            };
+        });
+    }
+
+    async function loadArticles() {
+        try {
+            articles = await api('api/admin/articles');
+            renderArticles();
+        } catch (error) {
+            showMsg(document.getElementById('articleMsg'), error.message);
+        }
+    }
+
+    async function publishArticle(id) {
+        if (!confirm('发布后不能再修改这篇新闻，确认发布吗？')) return;
+        try {
+            await api('api/admin/articles/' + encodeURIComponent(id) + '/publish', { method: 'POST' });
+            if (document.getElementById('editId').value === id) resetArticleForm();
+            await loadArticles();
+            showMsg(document.getElementById('articleMsg'), '新闻已发布', true);
+        } catch (error) {
+            showMsg(document.getElementById('articleMsg'), error.message);
+        }
+    }
+
+    async function deleteArticle(id) {
+        const article = articles.find(item => item.article_id === id);
+        if (!confirm('确定删除《' + (article ? article.title : id) + '》吗？相关评论和收藏也会一并删除。')) return;
+        try {
+            await api('api/admin/articles/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (document.getElementById('editId').value === id) resetArticleForm();
+            await loadArticles();
+            showMsg(document.getElementById('articleMsg'), '新闻已删除', true);
+        } catch (error) {
+            showMsg(document.getElementById('articleMsg'), error.message);
+        }
+    }
+
+    async function saveArticle(event) {
+        event.preventDefault();
+        const msg = document.getElementById('articleMsg');
+        const button = document.getElementById('saveArticleBtn');
+        const title = document.getElementById('articleTitle').value.trim();
+        const summary = document.getElementById('articleSummary').value.trim();
+        const content = document.getElementById('articleContent').value.trim();
+        const cover = document.getElementById('articleCover').value.trim();
+        const category = document.getElementById('articleCategory').value;
+        const pushHome = document.getElementById('pushHome').checked;
+        if (!title) { showMsg(msg, '请输入新闻标题'); return; }
+        if (!category) { showMsg(msg, '请选择新闻分类'); return; }
+        if (!summary) { showMsg(msg, '请输入新闻摘要'); return; }
+        if (!content) { showMsg(msg, '请输入新闻正文'); return; }
+        const editId = document.getElementById('editId').value;
+        const body = {
+            title, summary, content, content_category: category, cover_url: cover, push_home: pushHome
+        };
+        button.disabled = true;
+        try {
+            if (editId) {
+                await api('api/admin/articles/' + encodeURIComponent(editId), { method: 'PUT', body });
+            } else {
+                await api('api/admin/articles', { method: 'POST', body });
+            }
+            resetArticleForm();
+            await loadArticles();
+            showMsg(msg, editId ? '草稿已更新' : '草稿已保存', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    async function importWord() {
+        const msg = document.getElementById('articleMsg');
+        const fileInput = document.getElementById('wordFile');
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) { showMsg(msg, '请先选择要导入的 .docx 文件'); return; }
+        if (!file.name.toLowerCase().endsWith('.docx')) { showMsg(msg, '仅支持 .docx 格式的 Word 文档'); return; }
+        const button = document.getElementById('importWordBtn');
+        button.disabled = true;
+        showMsg(msg, '正在导入 Word 正文…');
+        try {
+            const formData = new FormData();
+            formData.append('file', file);
+            const data = await api('api/admin/articles/import-word', { method: 'POST', body: formData });
+            document.getElementById('articleContent').value = data.content || '';
+            fileInput.value = '';
+            showMsg(msg, '已导入 ' + (data.paragraph_count || 0) + ' 个段落', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        } finally {
+            button.disabled = false;
+        }
+    }
+
+    // ----------------------------- 广告位与收入 -----------------------------
+
+    function renderSlots() {
+        document.getElementById('slotRows').innerHTML = slots.map(slot => {
+            const enabled = slot.status === 'ENABLED';
+            const syncLabel = slot.sync_status === 'SYNCED' ? '已同步' : slot.sync_status === 'FAILED' ? '同步失败' : '待同步';
+            const syncBadge = slot.sync_status === 'SYNCED' ? 'badge-green' : slot.sync_status === 'FAILED' ? 'badge-red' : 'badge-amber';
+            return '<tr>' +
+                '<td><b>' + esc(slot.slot_name) + '</b></td>' +
+                '<td class="small muted">' + esc(slot.slot_id) + '</td>' +
+                '<td>' + esc(slot.position_code || '-') + '</td>' +
+                '<td><span class="badge ' + (enabled ? 'badge-green' : 'badge-red') + '">' + (enabled ? '启用' : '停用') + '</span></td>' +
+                '<td><span class="badge ' + syncBadge + '">' + syncLabel + '</span></td>' +
+                '<td><div class="table-actions">' +
+                '<button class="btn btn-secondary btn-small" type="button" data-slot-action="toggle" data-id="' + esc(slot.slot_id) + '">' + (enabled ? '停用' : '启用') + '</button>' +
+                '<button class="btn btn-primary btn-small" type="button" data-slot-action="sync" data-id="' + esc(slot.slot_id) + '">同步</button>' +
+                '<button class="btn btn-danger btn-small" type="button" data-slot-action="delete" data-id="' + esc(slot.slot_id) + '">删除</button>' +
+                '</div></td></tr>';
+        }).join('') || '<tr><td colspan="6" class="empty">暂无广告位</td></tr>';
+
+        document.querySelectorAll('#slotRows [data-slot-action]').forEach(button => {
+            button.onclick = () => {
+                const id = button.dataset.id;
+                const action = button.dataset.slotAction;
+                if (action === 'toggle') toggleSlot(id);
+                else if (action === 'sync') syncSlot(id);
+                else if (action === 'delete') deleteSlot(id);
+            };
+        });
+    }
+
+    async function loadSlots() {
+        try {
+            slots = await api('api/admin/slots');
+            renderSlots();
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    }
+
+    async function toggleSlot(id) {
+        const slot = slots.find(item => item.slot_id === id);
+        if (!slot) return;
+        const status = slot.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+        try {
+            await api('api/admin/slots/' + encodeURIComponent(id), { method: 'PUT', body: { status } });
+            await loadSlots();
+            showMsg(document.getElementById('slotMsg'), status === 'ENABLED' ? '广告位已启用' : '广告位已停用', true);
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    }
+
+    async function syncSlot(id) {
+        try {
+            await api('api/admin/slots/' + encodeURIComponent(id) + '/sync', { method: 'POST' });
+            await loadSlots();
+            showMsg(document.getElementById('slotMsg'), '广告位已同步', true);
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+            await loadSlots();
+        }
+    }
+
+    async function deleteSlot(id) {
+        const slot = slots.find(item => item.slot_id === id);
+        if (!confirm('确定删除广告位“' + (slot ? slot.slot_name : id) + '”吗？')) return;
+        try {
+            const result = await api('api/admin/slots/' + encodeURIComponent(id), { method: 'DELETE' });
+            await loadSlots();
+            showMsg(document.getElementById('slotMsg'), result.synced ? '广告位已删除' : '本地广告位已删除，广告平台暂不可用', !!result.synced);
+            await loadRevenue();
+        } catch (error) {
+            showMsg(document.getElementById('slotMsg'), error.message);
+        }
+    }
+
+    async function createSlot(event) {
+        event.preventDefault();
+        const msg = document.getElementById('slotMsg');
+        const name = document.getElementById('slotName').value.trim();
+        if (!name) { showMsg(msg, '请输入广告位名称'); return; }
+        const body = {
+            slot_name: name,
+            position_code: document.getElementById('slotPosition').value.trim(),
+            width: document.getElementById('slotWidth').value,
+            height: document.getElementById('slotHeight').value
+        };
+        try {
+            await api('api/admin/slots', { method: 'POST', body });
+            document.getElementById('slotName').value = '';
+            document.getElementById('slotPosition').value = '';
+            document.getElementById('slotWidth').value = '';
+            document.getElementById('slotHeight').value = '';
+            await loadSlots();
+            showMsg(msg, '广告位已创建', true);
+        } catch (error) {
+            showMsg(msg, error.message);
+        }
+    }
+
+    function renderRevenue(data) {
+        revenueData = data;
+        const trend = Array.isArray(data.trend) ? data.trend : [];
+        const cards = [
+            ['展现量', Number(data.impressions || 0)],
+            ['点击量', Number(data.clicks || 0)],
+            ['总收入（元）', money(data.gross)],
+            ['平台服务费（元）', money(data.commission)],
+            ['媒体收入（元）', money(data.income)]
+        ];
+        document.getElementById('revenueGrid').innerHTML = cards.map(card =>
+            '<div class="stat-card"><div class="label">' + card[0] + '</div><div class="value' + (card[0].includes('收入') ? ' money' : '') + '">' + card[1] + '</div></div>'
+        ).join('');
+        const slotCount = Array.isArray(data.slots) ? data.slots.length : 0;
+        document.getElementById('revenueNote').innerHTML =
+            '近 7 天共获得媒体收入 <b>' + money(data.income) + '</b> 元，累计展现 ' + Number(data.impressions || 0) +
+            ' 次、点击 ' + Number(data.clicks || 0) + ' 次。广告主总投入 ' + money(data.gross) +
+            ' 元，其中平台服务费 ' + money(data.commission) + ' 元；当前广告位 ' + slotCount + ' 个。';
+        renderChart(trend);
+        document.getElementById('trendRows').innerHTML = trend.map(row =>
+            '<tr><td>' + esc(row.date || '') + '</td><td>' + Number(row.impressions || 0) + '</td><td>' + Number(row.clicks || 0) +
+            '</td><td>' + money(row.gross) + '</td><td>' + money(row.income) + '</td></tr>'
+        ).join('') || '<tr><td colspan="5" class="empty">暂无趋势数据</td></tr>';
+    }
+
+    function renderChart(trend) {
+        const box = document.getElementById('revenueChart');
+        if (!trend.length) {
+            box.innerHTML = '<div class="empty">暂无趋势数据</div>';
+            return;
+        }
+        const width = 720;
+        const height = 230;
+        const left = 54;
+        const right = 18;
+        const top = 20;
+        const bottom = 38;
+        const chartW = width - left - right;
+        const chartH = height - top - bottom;
+        const values = trend.map(row => Number(row.income || 0));
+        const maxValue = Math.max(...values, 1);
+        const step = chartW / trend.length;
+        const barW = Math.min(52, step * 0.52);
+        let svg = '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="近 7 天媒体收入趋势">';
+        for (let i = 0; i <= 4; i++) {
+            const y = top + chartH - (chartH * i / 4);
+            svg += '<line x1="' + left + '" y1="' + y + '" x2="' + (width - right) + '" y2="' + y + '" stroke="#e8eef8" stroke-width="1"/>';
+            svg += '<text x="' + (left - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="11" fill="#94a3b8">' + (maxValue * i / 4).toFixed(1) + '</text>';
+        }
+        trend.forEach((row, index) => {
+            const value = Number(row.income || 0);
+            const barH = chartH * value / maxValue;
+            const x = left + step * index + (step - barW) / 2;
+            const y = top + chartH - barH;
+            svg += '<rect x="' + x + '" y="' + y + '" width="' + barW + '" height="' + barH + '" rx="6" fill="#1d4ed8" opacity="' + (value > 0 ? '0.9' : '0.15') + '"/>';
+            if (value > 0) {
+                svg += '<text x="' + (x + barW / 2) + '" y="' + (y - 6) + '" text-anchor="middle" font-size="11" fill="#1e40af">' + value.toFixed(2) + '</text>';
+            }
+            const label = String(row.date || '').slice(5);
+            svg += '<text x="' + (x + barW / 2) + '" y="' + (height - 14) + '" text-anchor="middle" font-size="11" fill="#64748b">' + esc(label) + '</text>';
+        });
+        svg += '</svg>';
+        box.innerHTML = svg;
+    }
+
+    async function loadRevenue() {
+        const errorBox = document.getElementById('revenueError');
+        errorBox.textContent = '';
+        try {
+            const data = await api('api/admin/revenue');
+            renderRevenue(data);
+        } catch (error) {
+            errorBox.textContent = '广告平台数据暂时不可用：' + error.message;
+        }
+    }
+
+    async function loadConfig() {
+        try {
+            const config = await api('api/admin/config');
+            if (config.adhubPublisherUrl) document.getElementById('adhubLink').href = config.adhubPublisherUrl;
+        } catch (ignored) {
+            // 配置读取失败不影响后台其他功能。
+        }
+    }
+
+    document.getElementById('navNews').onclick = () => switchTab('news');
+    document.getElementById('navAds').onclick = () => switchTab('ads');
+    document.getElementById('articleForm').onsubmit = saveArticle;
+    document.getElementById('cancelEditBtn').onclick = resetArticleForm;
+    document.getElementById('importWordBtn').onclick = importWord;
+    document.getElementById('slotForm').onsubmit = createSlot;
+    document.getElementById('refreshRevenueBtn').onclick = loadRevenue;
+
+    async function init() {
+        const admin = await requireAdmin();
+        document.getElementById('adminName').textContent = admin.name || '新闻管家';
+        renderArticleFormCategories();
+        resetArticleForm();
+        await Promise.all([loadConfig(), loadArticles(), loadSlots()]);
+        await loadRevenue();
+    }
+
+    init().catch(error => {
+        document.getElementById('articleRows').innerHTML = '<tr><td colspan="7" class="empty">' + esc(error.message || '加载失败') + '</td></tr>';
+    });
+</script>
+</body>
+</html>

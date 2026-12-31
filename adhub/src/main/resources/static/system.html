@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>平台管理 · 广告平台</title>
+    <link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="system.html">广告平台 · 平台管理</a>
+        <nav class="nav">
+            <a href="javascript:void(0)" onclick="showTab('review')">广告审核</a>
+            <a href="javascript:void(0)" onclick="showTab('members')">会员管理</a>
+            <a href="javascript:void(0)" onclick="showTab('interests')">兴趣档案</a>
+            <a href="javascript:void(0)" onclick="showTab('finance')">收入与结算</a>
+        </nav>
+        <div class="userbox"><span id="adminName">...</span><a href="javascript:void(0)" onclick="adminLogout()">退出</a></div>
+    </div>
+</div>
+<div class="page">
+    <div class="stats">
+        <div class="stat"><div class="label">会员</div><div class="value" id="statMembers">-</div></div>
+        <div class="stat"><div class="label">广告总数</div><div class="value" id="statAds">-</div></div>
+        <div class="stat"><div class="label">有效曝光 / 点击</div><div class="value" id="statEvents" style="font-size:17px">-</div></div>
+        <div class="stat"><div class="label">平台服务费收入</div><div class="value" id="statCommission" style="font-size:17px">-</div></div>
+    </div>
+
+    <div class="panel hidden" id="tab-review">
+        <h2 class="panel-title">待审核广告 <small>审核通过后才会进入广告匹配</small></h2>
+        <div class="table-wrap"><table><thead><tr><th>广告</th><th>会员</th><th>定向</th><th>计费 / 出价</th><th>预算</th><th>投放时间</th><th>操作</th></tr></thead><tbody id="reviewRows"></tbody></table></div>
+    </div>
+
+    <div class="panel hidden" id="tab-members">
+        <h2 class="panel-title">会员管理 <small>电商平台和两个媒体平台都是广告平台会员</small></h2>
+        <div class="two-col">
+            <div>
+                <div class="toolbar">
+                    <select id="memberType"><option value="ECOMMERCE">电商会员</option><option value="MEDIA">媒体会员</option></select>
+                    <input id="memberName" placeholder="会员名称" style="flex:1;min-width:150px">
+                    <input id="memberSite" placeholder="站点地址，如 http://localhost:18081" style="flex:1;min-width:200px">
+                </div>
+                <div class="toolbar">
+                    <input id="memberLogin" placeholder="后台登录名" style="flex:1;min-width:140px">
+                    <input id="memberPassword" type="password" placeholder="后台密码（至少6位）" style="flex:1;min-width:160px">
+                    <button class="btn btn-primary" id="createMemberBtn" type="button">创建会员</button>
+                </div>
+                <div id="memberMsg" class="msg"></div>
+            </div>
+            <div class="notice">创建会员时会同时生成接口凭证和 B 端账号；站点配置完成后即可使用广告平台接口。</div>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>会员</th><th>类型</th><th>站点</th><th>app_id / secret</th><th>状态</th><th>操作</th></tr></thead><tbody id="memberRows"></tbody></table></div>
+    </div>
+
+    <div class="panel hidden" id="tab-interests">
+        <h2 class="panel-title">用户兴趣档案 <small>由电商行为事件实时累计，也可以人工维护</small></h2>
+        <div class="toolbar">
+            <input id="interestUid" placeholder="输入 UID 查询" style="flex:1;min-width:220px">
+            <button class="btn btn-primary" id="searchInterestBtn" type="button">查询</button>
+            <button class="btn btn-secondary" id="clearUidBtn" type="button">清空该用户兴趣</button>
+        </div>
+        <div class="toolbar">
+            <input id="interestCategory" placeholder="类目编码，如 SPORTS" style="width:190px">
+            <input id="interestScore" type="number" min="0" placeholder="兴趣分" style="width:110px">
+            <button class="btn btn-secondary" id="addInterestBtn" type="button">设置兴趣</button>
+            <span id="interestMsg" class="msg" style="margin:0"></span>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>UID</th><th>类目</th><th>兴趣分</th><th>来源</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="interestRows"></tbody></table></div>
+    </div>
+
+    <div class="panel hidden" id="tab-finance">
+        <h2 class="panel-title">收入与日结算 <small>广告消费、平台服务费、媒体应结</small></h2>
+        <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+            <div class="stat"><div class="label">广告消费（流水）</div><div class="value" id="finGross" style="font-size:18px">-</div></div>
+            <div class="stat"><div class="label">平台服务费</div><div class="value" id="finCommission" style="font-size:18px">-</div></div>
+            <div class="stat"><div class="label">媒体应结</div><div class="value" id="finMedia" style="font-size:18px">-</div></div>
+        </div>
+        <div class="toolbar">
+            <input id="settleDate" type="date">
+            <button class="btn btn-primary" id="generateBtn" type="button">生成该日结算单</button>
+            <button class="btn btn-secondary" id="refreshSettlementBtn" type="button">刷新列表</button>
+            <span id="financeMsg" class="msg" style="margin:0"></span>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>媒体</th><th>周期</th><th>曝光</th><th>点击</th><th>广告消费</th><th>平台服务费</th><th>媒体应结</th><th>状态</th><th>操作</th></tr></thead><tbody id="settlementRows"></tbody></table></div>
+    </div>
+</div>
+<script src="assets/app.js"></script>
+<script>
+    let currentTab = 'review';
+    async function init() {
+        const me = await requireAdmin();
+        if (me.role !== 'PLATFORM_ADMIN') {
+            location.href = me.role === 'ADVERTISER' ? 'advertiser.html' : 'publisher.html';
+            return;
+        }
+        document.getElementById('adminName').textContent = me.name;
+        document.getElementById('settleDate').value = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        await refreshStats();
+        await Promise.all([loadReview(), loadMembers(), loadSettlements()]);
+        showTab('review');
+    }
+    function showTab(tab) {
+        currentTab = tab;
+        ['review','members','interests','finance'].forEach(t => document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab));
+        if (tab === 'finance') loadSettlements();
+    }
+    async function refreshStats() {
+        const s = await api('api/admin/system/stats');
+        document.getElementById('statMembers').textContent = s.members_active + ' / ' + s.members;
+        document.getElementById('statAds').textContent = s.ads + '（待审 ' + s.ads_pending + '）';
+        document.getElementById('statEvents').textContent = s.impressions + ' / ' + s.clicks;
+        document.getElementById('statCommission').textContent = '¥' + money(s.commission);
+        document.getElementById('finGross').textContent = '¥' + money(s.gross);
+        document.getElementById('finCommission').textContent = '¥' + money(s.commission);
+        document.getElementById('finMedia').textContent = '¥' + money(s.media_payable);
+    }
+    async function loadReview() {
+        const ads = await api('api/admin/system/ads?status=PENDING');
+        document.getElementById('reviewRows').innerHTML = ads.map(a => '<tr>' +
+            '<td><b>' + esc(a.title) + '</b><div class="muted small">' + esc(a.ad_name) + '</div><a class="small" style="color:#1d4ed8" target="_blank" href="' + esc(a.landing_url) + '">落地页 ↗</a></td>' +
+            '<td>' + esc(a.member_name || a.member_id) + '</td><td>' + esc(categoryName(a.target_category_code)) + '</td>' +
+            '<td>' + esc(a.billing_mode) + '<br><span class="small">¥' + money(a.bid) + (a.billing_mode === 'CPM' ? ' / 千次曝光' : ' / 点击') + '</span></td>' +
+            '<td>总 ¥' + money(a.budget_total) + '<div class="small muted">日 ¥' + money(a.budget_daily) + '</div></td>' +
+            '<td class="small">' + esc(when(a.start_time)) + '<br>至 ' + esc(when(a.end_time)) + '</td>' +
+            '<td class="nowrap"><button class="btn btn-primary btn-small" onclick="reviewAd(\'' + esc(a.ad_id) + '\',\'APPROVE\')">通过</button> ' +
+            '<button class="btn btn-danger btn-small" onclick="reviewAd(\'' + esc(a.ad_id) + '\',\'REJECT\')">驳回</button></td></tr>').join('') || '<tr><td colspan="7" class="empty">当前没有待审核广告</td></tr>';
+    }
+    async function reviewAd(id, action) {
+        let reason = '';
+        if (action === 'REJECT') {
+            reason = prompt('请输入驳回原因');
+            if (reason === null) return;
+            if (!reason.trim()) { alert('驳回原因不能为空'); return; }
+        }
+        try {
+            await api('api/admin/system/ads/' + encodeURIComponent(id) + '/review', { method: 'POST', body: { action, reason } });
+            await Promise.all([loadReview(), refreshStats()]);
+        } catch (error) { alert(error.message); }
+    }
+    async function loadMembers() {
+        const members = await api('api/admin/system/members');
+        document.getElementById('memberRows').innerHTML = members.map(m => '<tr><td><b>' + esc(m.member_name) + '</b><div class="small muted">' + esc(m.member_id) + '</div></td><td>' + (m.member_type === 'ECOMMERCE' ? '电商' : '媒体') + '</td>' +
+            '<td class="small">' + esc(m.site_url || '-') + '</td><td class="small">app_id: ' + esc(m.app_id) + '<br>secret: ' + esc(m.app_secret) + '</td>' +
+            '<td><span class="badge ' + (m.status === 'ACTIVE' ? 'badge-green' : 'badge-red') + '">' + (m.status === 'ACTIVE' ? '正常' : '禁用') + '</span></td>' +
+            '<td><button class="btn btn-secondary btn-small" onclick="toggleMember(\'' + esc(m.member_id) + '\',\'' + (m.status === 'ACTIVE' ? 'DISABLED' : 'ACTIVE') + '\')">' + (m.status === 'ACTIVE' ? '禁用' : '启用') + '</button></td></tr>').join('');
+    }
+    async function toggleMember(id, status) {
+        try { await api('api/admin/system/members/' + encodeURIComponent(id) + '/status', { method: 'POST', body: { status } }); await loadMembers(); await refreshStats(); } catch (error) { alert(error.message); }
+    }
+    document.getElementById('createMemberBtn').onclick = async () => {
+        const msg = document.getElementById('memberMsg');
+        try {
+            const data = await api('api/admin/system/members', { method: 'POST', body: {
+                member_type: document.getElementById('memberType').value,
+                member_name: document.getElementById('memberName').value.trim(),
+                site_url: document.getElementById('memberSite').value.trim(),
+                login_name: document.getElementById('memberLogin').value.trim(),
+                password: document.getElementById('memberPassword').value
+            }});
+            showMsg(msg, '会员创建成功。请保存 app_id=' + data.app_id + '，app_secret=' + data.app_secret + '，后台账号=' + data.login_name, true);
+            document.getElementById('memberName').value = ''; document.getElementById('memberSite').value = ''; document.getElementById('memberLogin').value = ''; document.getElementById('memberPassword').value = '';
+            await Promise.all([loadMembers(), refreshStats()]);
+        } catch (error) { showMsg(msg, error.message); }
+    };
+    async function searchInterests() {
+        const uid = document.getElementById('interestUid').value.trim();
+        const rows = await api('api/admin/system/interests' + (uid ? '?uid=' + encodeURIComponent(uid) : ''));
+        document.getElementById('interestRows').innerHTML = rows.map(i => '<tr><td class="small">' + esc(i.uid) + '</td><td>' + esc(i.category_code) + ' ' + esc(categoryName(i.category_code)) + '</td><td>' + esc(i.score) + '</td><td>' + esc(i.update_source) + '</td><td class="small">' + esc(when(i.updated_at)) + '</td>' +
+            '<td><button class="btn btn-danger btn-small" onclick="deleteInterest(\'' + esc(i.uid) + '\',\'' + esc(i.category_code) + '\')">删除</button></td></tr>').join('') || '<tr><td colspan="6" class="empty">暂无兴趣记录</td></tr>';
+        document.getElementById('interestUid').value = uid;
+    }
+    async function deleteInterest(uid, category) {
+        try { await api('api/admin/system/interests?uid=' + encodeURIComponent(uid) + '&category_code=' + encodeURIComponent(category), { method: 'DELETE' }); await searchInterests(); } catch (error) { alert(error.message); }
+    }
+    document.getElementById('searchInterestBtn').onclick = () => searchInterests().catch(e => alert(e.message));
+    document.getElementById('addInterestBtn').onclick = async () => {
+        try {
+            await api('api/admin/system/interests', { method: 'POST', body: { uid: document.getElementById('interestUid').value.trim(), category_code: document.getElementById('interestCategory').value.trim(), score: Number(document.getElementById('interestScore').value || 0) } });
+            showMsg(document.getElementById('interestMsg'), '兴趣已保存', true);
+            await searchInterests();
+        } catch (error) { showMsg(document.getElementById('interestMsg'), error.message); }
+    };
+    document.getElementById('clearUidBtn').onclick = async () => {
+        const uid = document.getElementById('interestUid').value.trim();
+        if (!uid || !confirm('确认清空 UID ' + uid + ' 的全部兴趣？')) return;
+        try { await api('api/admin/system/interests/clear', { method: 'POST', body: { uid } }); await searchInterests(); } catch (error) { alert(error.message); }
+    };
+    async function loadSettlements() {
+        const rows = await api('api/admin/system/settlements');
+        document.getElementById('settlementRows').innerHTML = rows.map(s => '<tr><td>' + esc(s.member_name || s.media_member_id) + '</td><td class="small">' + esc(s.period_start) + '<br>至 ' + esc(s.period_end) + '</td><td>' + esc(s.impression_count) + '</td><td>' + esc(s.click_count) + '</td><td>¥' + money(s.gross_amount) + '</td><td>¥' + money(s.commission_amount) + '</td><td>¥' + money(s.net_amount) + '</td>' +
+            '<td><span class="badge ' + (s.status === 'CONFIRMED' ? 'badge-green' : 'badge-amber') + '">' + (s.status === 'CONFIRMED' ? '已确认' : '已生成') + '</span></td>' +
+            '<td>' + (s.status === 'CONFIRMED' ? '-' : '<button class="btn btn-secondary btn-small" onclick="confirmSettlement(\'' + esc(s.statement_id) + '\')">确认结算</button>') + '</td></tr>').join('') || '<tr><td colspan="9" class="empty">暂无结算单</td></tr>';
+    }
+    async function confirmSettlement(id) {
+        try { await api('api/admin/system/settlements/' + encodeURIComponent(id) + '/confirm', { method: 'POST' }); await loadSettlements(); } catch (error) { alert(error.message); }
+    }
+    document.getElementById('generateBtn').onclick = async () => {
+        const msg = document.getElementById('financeMsg');
+        try {
+            const data = await api('api/admin/system/settlements/generate', { method: 'POST', body: { date: document.getElementById('settleDate').value } });
+            showMsg(msg, '已为 ' + data.date + ' 生成/关联 ' + data.generated.length + ' 张结算单', true);
+            await Promise.all([loadSettlements(), refreshStats()]);
+        } catch (error) { showMsg(msg, error.message); }
+    };
+    document.getElementById('refreshSettlementBtn').onclick = () => loadSettlements();
+    init().catch(error => { document.getElementById('reviewRows').innerHTML = '<tr><td colspan="7" class="empty">' + esc(error.message) + '</td></tr>'; });
+</script>
+</body>
+</html>
